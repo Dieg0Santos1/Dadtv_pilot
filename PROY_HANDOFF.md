@@ -4,6 +4,8 @@
 
 **Código publicado:** commit [`36eee09`](https://github.com/Dieg0Santos1/Dadtv_pilot/commit/36eee09) en `main`. El paquete para copiar a la VM se genera con [`scripts/build-proy-package.py`](scripts/build-proy-package.py) y queda en `D:\CODE\dadtvplay-proy-dashboard.zip` en este equipo; no contiene `.env` ni la base de datos.
 
+**Panel con bot pausado:** [`docs/DASHBOARD_ONLY.md`](docs/DASHBOARD_ONLY.md) describe el servicio independiente de solo lectura. Ocupa el puerto 8000 mientras `DadTvBot` permanece detenido; la URL histórica de ngrok puede servir el panel desde cualquier dispositivo sin procesar mensajes. El paquete se genera con [`scripts/build-dashboard-only-package.py`](scripts/build-dashboard-only-package.py). Esta modalidad permite consultar métricas existentes, pero no demuestra inferencia nueva por WhatsApp.
+
 ## Arquitectura y nivel de demo
 
 ```mermaid
@@ -48,7 +50,7 @@ El backend utiliza el modelo exportado en el servidor. La entrada del mensaje qu
 | Sin grilla ni CV de hiperparámetros | GridSearchCV 8 combinaciones, 3 pliegues estratificados solo sobre entrenamiento | `proy_search` en reporte JSON |
 | Falta umbral mínimo preregistrado | Se mantienen umbrales operativos configurables; no se afirma un umbral de calidad preregistrado retroactivamente | `Settings.intent_confidence_threshold`, `.intent_margin_threshold`; evaluación futura pendiente |
 | Contrato de inferencia solo lógico | Endpoint protegido y esquema de entrada/salida | `POST /admin/model/predict`, pruebas 401/422/200 |
-| 119 pruebas reportadas vs 101 recolectadas por el revisor | Instaladas dependencias de `requirements-dev.txt`; suite actual completa | 142 aprobadas en este entorno Windows; la cifra histórica 119 corresponde a otra versión/entorno y no se usa como resultado actual |
+| 119 pruebas reportadas vs 101 recolectadas por el revisor | Instaladas dependencias de `requirements-dev.txt`; suite actual completa | 144 aprobadas en este entorno Windows; la cifra histórica 119 corresponde a otra versión/entorno y no se usa como resultado actual |
 | Riesgo de privacidad en SQLite/logs operativos | Panel oculta texto/teléfonos de predicción y usa Bearer; documentos distinguen lo pendiente | Es necesario definir retención, accesos, aviso y autorización antes de declarar cumplimiento |
 | Dos integrantes vs requisito 3–4 | Sin cambio técnico posible | Regularización académica a cargo del grupo |
 
@@ -72,7 +74,7 @@ El panel requiere token administrativo y no muestra texto o teléfono de las pre
 
 ## Reproducción y demo
 
-1. Python 3.12: instalar `backend/requirements.lock`, `backend/requirements-dev.txt` y, para reentrenar, `backend/requirements-training.txt` en un entorno virtual. Ejecutar `python -m pytest -q backend/tests` (resultado local: **142 passed, 1 warning**, [salida completa](evidence/proy_pytest.txt)) y `PYTHONPATH=backend python backend/train_proy_comparison.py` (en PowerShell: `$env:PYTHONPATH='backend'`).
+1. Python 3.12: instalar `backend/requirements.lock`, `backend/requirements-dev.txt` y, para reentrenar, `backend/requirements-training.txt` en un entorno virtual. Ejecutar `python -m pytest -q backend/tests` (resultado local actualizado: **144 passed, 1 warning**, [salida completa](evidence/proy_pytest.txt)) y `PYTHONPATH=backend python backend/train_proy_comparison.py` (en PowerShell: `$env:PYTHONPATH='backend'`).
 2. Ejecutar `PYTHONPATH=backend python backend/scripts/demo_proy_dashboard.py`. Crea SQLite temporal, envía un mensaje sintético `Quiero Netflix`, comprueba 0→1 predicción y 0→1 interés, y rechaza texto vacío con 422. Evidencia [`evidence/proy_dashboard_demo.json`](evidence/proy_dashboard_demo.json). No usa WaSender, pagos ni clientes.
 3. En la VM, instalar el paquete PROY con `scripts/deploy-proy-dashboard.ps1`; el script respalda archivos, preserva `.env` y SQLite y mantiene el estado previo del servicio. Verificar `/health`, `GET /admin/status` y el SHA. Abrir `/admin/dashboard`, cargar token en la pestaña, anotar conteos; enviar **un mensaje de prueba nuevo** desde número autorizado a WhatsApp y comprobar que aparece en Predicciones recientes y cambia el conteo. Guardar captura del panel antes/después y log sin teléfono ni texto. Verificar 422 con texto vacío y 503 en entorno aislado con modelo defectuoso. No simular fallos en el servicio de producción.
 4. Para demo pública, comprobar desde otra red el dominio de ngrok antes de la sustentación. Proveer al jurado un token temporal de prueba por canal privado y revocarlo después; nunca incluir el token en el repositorio o el informe público.
