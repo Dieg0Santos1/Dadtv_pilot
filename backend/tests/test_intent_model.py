@@ -80,6 +80,28 @@ def test_low_confidence_asks_clarification_without_commercial_action():
     assert not commerce.results
 
 
+def test_explicit_catalog_browse_uses_model_consulta_and_available_products(caplog):
+    commerce = DemoCommerce()
+    bot = engine(commerce=commerce)
+    with caplog.at_level(logging.INFO, logger="dadtv.bot"):
+        result = reply(bot, "Hola, quiero ver las plataformas disponibles")
+    assert "No estoy seguro" not in result.text
+    assert "Netflix" in result.text
+    assert "intent_ml=consulta" in caplog.text
+    assert "route_ml=consulta_catalogo" in caplog.text
+    assert not result.state.get("pending")
+    assert not result.state.get("human_paused")
+    assert not commerce.results
+
+
+def test_catalog_guard_keeps_ambiguous_and_specific_queries_on_normal_paths():
+    bot = engine()
+    assert "No estoy seguro" in reply(bot, "premium").text
+    specific = reply(bot, "que planes tiene netflix")
+    assert "Netflix" in specific.text
+    assert "Disney" not in specific.text
+
+
 def test_payment_claim_is_only_a_signal_not_verification():
     commerce = DemoCommerce()
     bot = engine(commerce=commerce)

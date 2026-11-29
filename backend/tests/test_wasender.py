@@ -60,6 +60,21 @@ def test_wasender_incoming_text_falls_back_to_raw_message():
     assert parsed["message"] == "Hola, quiero HBO"
 
 
+def test_wasender_upsert_accepts_incoming_first_contact_only():
+    settings = Settings(wasender_webhook_secret="hook", test_contacts_only=False)
+    incoming = payload("51999999999", event="messages.upsert")
+    incoming["data"]["messages"] = [incoming["data"]["messages"]]
+    assert incoming_webhook(incoming, "hook", settings)["phone"] == "51999999999"
+    incoming["data"]["messages"][0]["key"]["fromMe"] = True
+    assert incoming_webhook(incoming, "hook", settings) is None
+
+
+def test_wasender_personal_event_accepts_single_message():
+    settings = Settings(wasender_webhook_secret="hook", test_contacts_only=False)
+    incoming = payload("51999999999", event="messages-personal.received")
+    assert incoming_webhook(incoming, "hook", settings)["message"] == "Hola, quiero Disney"
+
+
 def test_outgoing_owner_command_is_explicit_and_authenticated():
     settings = Settings(wasender_webhook_secret="hook")
     sent = {
@@ -244,6 +259,31 @@ def test_wasender_webhook_is_authenticated_and_deduplicated(tmp_path):
             "duplicate": 1,
             "phone_not_allowed": 1,
         }
+    assert repository.stats()["inbox"] == {"pending": 1}
+
+
+def test_public_first_contact_upsert_and_received_share_one_inbox_item(tmp_path):
+    settings = Settings(
+        mode="live", provider="wasender", database_path=str(tmp_path / "db"),
+        wasender_webhook_secret="hook", wasender_account_phone="51900000001",
+        test_contacts_only=False, debounce_seconds=1000,
+    )
+    repository = Repository(settings.database_path)
+    service = BotService(
+        settings, repository,
+        Engine(settings, DemoCatalog(), DemoCommerce(), RuleAssistant()),
+        WaSender(settings),
+    )
+    upsert = payload("51999999999", event="messages.upsert")
+    upsert["data"]["messages"] = [upsert["data"]["messages"]]
+    with TestClient(create_app(settings, service)) as client:
+        headers = {"X-Webhook-Signature": "hook"}
+        first = client.post("/webhook/wasender", json=upsert, headers=headers)
+        assert first.status_code == 200 and first.json()["duplicate"] is False
+        duplicate = client.post(
+            "/webhook/wasender", json=payload("51999999999"), headers=headers
+        )
+        assert duplicate.status_code == 200 and duplicate.json()["duplicate"] is True
     assert repository.stats()["inbox"] == {"pending": 1}
 
 

@@ -5,6 +5,7 @@ inference uses only the standard library, so the Windows service needs no ML
 packages and never deserializes an executable pickle.
 """
 
+import hashlib
 import json
 import math
 import re
@@ -49,8 +50,10 @@ class IntentModel:
 
     @classmethod
     def load(cls, path=DEFAULT_MODEL_PATH):
-        with Path(path).open(encoding="utf-8") as handle:
-            return cls(json.load(handle))
+        content = Path(path).read_bytes()
+        model = cls(json.loads(content.decode("utf-8")))
+        model.artifact_sha256 = hashlib.sha256(content).hexdigest()
+        return model
 
     @staticmethod
     def terms(text):

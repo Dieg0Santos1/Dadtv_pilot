@@ -1,8 +1,10 @@
 """Colas durables para una instancia. Requiere un disco persistente en producci�n."""
 
+import hashlib
 import json
 import sqlite3
 import time
+from uuid import uuid4
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -31,14 +33,30 @@ class Repository:
                 CREATE TABLE IF NOT EXISTS history (
                   id INTEGER PRIMARY KEY, account TEXT NOT NULL, phone TEXT NOT NULL,
                   role TEXT NOT NULL, content TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS model_events (
+                  id INTEGER PRIMARY KEY, account TEXT NOT NULL, event_key TEXT NOT NULL,
+                  contact_digest TEXT NOT NULL, conversation_id TEXT NOT NULL,
+                  occurred_at REAL NOT NULL, intent TEXT, confidence REAL,
+                  margin REAL, route TEXT NOT NULL, status TEXT NOT NULL,
+                  model_sha256 TEXT NOT NULL, input_sha256 TEXT,
+                  UNIQUE(account,event_key));
+                CREATE TABLE IF NOT EXISTS model_event_products (
+                  event_id INTEGER NOT NULL, product_key TEXT NOT NULL,
+                  product_name TEXT NOT NULL,
+                  PRIMARY KEY(event_id,product_key));
                 CREATE INDEX IF NOT EXISTS inbox_due ON inbox(account,status,available_at);
                 CREATE INDEX IF NOT EXISTS outbox_due ON outbox(account,status,available_at);
+                CREATE INDEX IF NOT EXISTS model_events_period ON model_events(account,occurred_at);
+                CREATE INDEX IF NOT EXISTS model_events_conversation ON model_events(account,contact_digest,occurred_at);
             """)
             columns = {row[1] for row in db.execute("PRAGMA table_info(inbox)")}
             if "batch_key" not in columns:
                 db.execute("ALTER TABLE inbox ADD COLUMN batch_key TEXT")
             if "image_json" not in columns:
                 db.execute("ALTER TABLE inbox ADD COLUMN image_json TEXT")
+            model_columns = {row[1] for row in db.execute("PRAGMA table_info(model_events)")}
+            if "input_sha256" not in model_columns:
+                db.execute("ALTER TABLE model_events ADD COLUMN input_sha256 TEXT")
             outbox_columns = {row[1] for row in db.execute("PRAGMA table_info(outbox)")}
             if "dedupe_key" not in outbox_columns:
                 db.execute("ALTER TABLE outbox ADD COLUMN dedupe_key TEXT")
@@ -129,7 +147,7 @@ class Repository:
             ).fetchall()
             return [dict(row) for row in reversed(rows)]
 
-    def complete(self, batch, reply, state, history_reply=None, support_alert=None):
+    def complete(self, batch, reply, state, history_reply=None, support_alert=None, model_event=None):
         phone = batch[0]["phone"]
         with self.transaction() as db:
             # Una pausa administrativa durante la generaci�n no debe ser sobrescrita.
@@ -168,8 +186,100 @@ class Repository:
                         "INSERT INTO history(account,phone,role,content) VALUES (?,?,?,?)",
                         (self.account, phone, role, content),
                     )
+            if model_event and not was_paused:
+                self._insert_model_event(db, batch, model_event)
             for row in batch:
                 db.execute("UPDATE inbox SET status='done',lease_until=0,image_json=NULL WHERE id=?", (row["id"],))
+
+    def _insert_model_event(self, db, batch, event):
+        now = time.time()
+        digest = hashlib.sha256(f"{self.account}:{batch[0]['phone']}".encode()).hexdigest()
+        prior = db.execute(
+            "SELECT conversation_id,occurred_at FROM model_events "
+            "WHERE account=? AND contact_digest=? ORDER BY occurred_at DESC LIMIT 1",
+            (self.account, digest),
+        ).fetchone()
+        conversation_id = (
+            prior["conversation_id"] if prior and now - prior["occurred_at"] <= 1800
+            else uuid4().hex
+        )
+        event_key = ":".join(str(row["provider_id"]) for row in batch)
+        input_text = " / ".join(row["message"] for row in batch)
+        input_sha256 = hashlib.sha256(input_text.encode("utf-8")).hexdigest()
+        inserted = db.execute(
+            "INSERT OR IGNORE INTO model_events "
+            "(account,event_key,contact_digest,conversation_id,occurred_at,intent,"
+            "confidence,margin,route,status,model_sha256,input_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (self.account, event_key, digest, conversation_id, now,
+             event.get("intent"), event.get("confidence"), event.get("margin"),
+             event["route"], event["status"], event.get("model_sha256", ""), input_sha256),
+        )
+        if inserted.rowcount:
+            for key, name in event.get("products", []):
+                db.execute(
+                    "INSERT INTO model_event_products(event_id,product_key,product_name) "
+                    "VALUES (?,?,?)", (inserted.lastrowid, key, name),
+                )
+
+    def dashboard_summary(self, days=7):
+        if days not in {1, 7, 30, 90}:
+            raise ValueError("Periodo no permitido")
+        since = time.time() - days * 86400
+        with self.transaction() as db:
+            filters = (self.account, since)
+            totals = db.execute(
+                "SELECT COUNT(*) AS messages, COUNT(DISTINCT conversation_id) AS conversations "
+                "FROM model_events WHERE account=? AND occurred_at>=?", filters,
+            ).fetchone()
+            intents = {
+                row["intent"]: row["conversations"]
+                for row in db.execute(
+                    "SELECT intent,COUNT(DISTINCT conversation_id) AS conversations "
+                    "FROM model_events WHERE account=? AND occurred_at>=? AND status='ok' "
+                    "AND route!='clarification' AND intent IS NOT NULL GROUP BY intent", filters,
+                )
+            }
+            products = [
+                {"key": row["product_key"], "name": row["product_name"],
+                 "conversations": row["conversations"]}
+                for row in db.execute(
+                    "SELECT p.product_key,MAX(p.product_name) AS product_name,"
+                    "COUNT(DISTINCT e.conversation_id) AS conversations "
+                    "FROM model_event_products p JOIN model_events e ON e.id=p.event_id "
+                    "WHERE e.account=? AND e.occurred_at>=? AND e.status='ok' "
+                    "AND e.intent IN ('consulta','pedido') "
+                    "GROUP BY p.product_key ORDER BY conversations DESC,p.product_name", filters,
+                )
+            ]
+            failures = db.execute(
+                "SELECT COUNT(*) FROM model_events WHERE account=? AND occurred_at>=? "
+                "AND status!='ok'", filters,
+            ).fetchone()[0]
+            clarifications = db.execute(
+                "SELECT COUNT(*) FROM model_events WHERE account=? AND occurred_at>=? "
+                "AND route='clarification'", filters,
+            ).fetchone()[0]
+        return {
+            "period_days": days, "since_epoch": since,
+            "messages_classified": totals["messages"],
+            "conversations": totals["conversations"],
+            "intent_conversations": intents,
+            "product_interest_conversations": products,
+            "model_failures": failures,
+            "clarifications": clarifications,
+            "counting_rule": "Una conversacion por contacto tras menos de 30 minutos de inactividad; "
+                             "cada intencion y plataforma cuenta una vez por conversacion.",
+            "sales_included": False,
+        }
+
+    def recent_model_events(self, limit=20):
+        with self.transaction() as db:
+            rows = db.execute(
+                "SELECT occurred_at,intent,confidence,margin,route,status,model_sha256,"
+                "input_sha256 FROM model_events WHERE account=? ORDER BY id DESC LIMIT ?",
+                (self.account, min(max(int(limit), 1), 50)),
+            ).fetchall()
+            return [dict(row) for row in rows]
 
     def fail_batch(self, batch):
         with self.transaction() as db:
@@ -268,6 +378,20 @@ class Repository:
                     "SELECT phone,state FROM sessions WHERE account=?", (self.account,)
                 )
                 if json.loads(row["state"]).get("human_paused")
+            ]
+
+    def pending_handoffs(self):
+        """Automatic complaint handoffs only; owner `bot off` is a different state."""
+        with self.transaction() as db:
+            return [
+                {"phone": row["phone"]}
+                for row in db.execute(
+                    "SELECT phone,state FROM sessions WHERE account=?", (self.account,)
+                )
+                if (
+                    (state := json.loads(row["state"])).get("human_paused")
+                    and not state.get("manual_paused")
+                )
             ]
 
     def retry_failed(self):

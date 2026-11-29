@@ -1,0 +1,354 @@
+{
+  "protocol": "Validacion descriptiva; no hay prueba final nueva autorizada",
+  "dataset": {
+    "path": "backend/data/training_data.csv",
+    "sha256": "035aecb80037253abc33f1a8dfb3a5bc7accd52cf00656f6e7ea1ded7a0f5477",
+    "count": 180,
+    "unique_normalized": 180,
+    "class_counts": {
+      "consulta": 49,
+      "pedido": 43,
+      "reclamo": 22,
+      "fuera_de_tema": 20,
+      "ofensivo": 20,
+      "spam": 26
+    },
+    "origin": "fuente primaria no documentada"
+  },
+  "split": {
+    "train": 108,
+    "validation": 36,
+    "old_inspected_excluded": 36,
+    "outer_test_size": 0.2,
+    "outer_random_state": 42,
+    "inner_test_size": 0.25,
+    "inner_random_state": 23,
+    "stratified": true,
+    "vectorizer_fit_only_on_train": true
+  },
+  "preprocessing": {
+    "strip_accents": "unicode",
+    "sublinear_tf": true,
+    "token_pattern": "(?u)\\b\\w\\w+\\b",
+    "word_ngrams_per_model": {
+      "apf3_delivered_reproduced": [
+        1,
+        1
+      ],
+      "apf3_corrected_integrity_checks": [
+        1,
+        1
+      ],
+      "proy_cv_selected": [
+        1,
+        1
+      ]
+    }
+  },
+  "proy_search": {
+    "method": "GridSearchCV on inner training only",
+    "grid": {
+      "word_ngrams": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "C": [
+        0.5,
+        1,
+        2,
+        4
+      ]
+    },
+    "cv": "StratifiedKFold(n_splits=3, shuffle=True, random_state=73)",
+    "scoring": "f1_macro",
+    "best_params": {
+      "ngram_range": [
+        1,
+        1
+      ],
+      "C": 4
+    },
+    "best_cv_macro_f1": 0.6412906336819381
+  },
+  "classes_order": [
+    "consulta",
+    "fuera_de_tema",
+    "ofensivo",
+    "pedido",
+    "reclamo",
+    "spam"
+  ],
+  "baseline": {
+    "strategy": "most_frequent",
+    "validation_metrics": {
+      "count": 36,
+      "accuracy": 0.2777777777777778,
+      "macro_f1": 0.07246376811594203,
+      "confusion_matrix": [
+        [
+          10,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          5,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          5,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  "validation_metrics": {
+    "apf3_delivered_reproduced": {
+      "count": 36,
+      "accuracy": 0.8333333333333334,
+      "macro_f1": 0.8373617123617124,
+      "confusion_matrix": [
+        [
+          8,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          0,
+          3,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          8,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          5
+        ]
+      ]
+    },
+    "apf3_corrected_integrity_checks": {
+      "count": 36,
+      "accuracy": 0.8333333333333334,
+      "macro_f1": 0.8373617123617124,
+      "confusion_matrix": [
+        [
+          8,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          0,
+          3,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          8,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          5
+        ]
+      ]
+    },
+    "proy_cv_selected": {
+      "count": 36,
+      "accuracy": 0.8333333333333334,
+      "macro_f1": 0.8373617123617124,
+      "confusion_matrix": [
+        [
+          8,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          0,
+          3,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          8,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          5
+        ]
+      ]
+    }
+  },
+  "selection_rule": "macro_f1, luego accuracy; empate conserva APF3 entregado",
+  "selected_on_validation": "apf3_delivered_reproduced",
+  "deployed_model_sha256": "e160a5adc3dfb3c7be65759ced6287d3a6817bf8e5f961916eeb22050d79297f",
+  "model_change": "none",
+  "external_test": null,
+  "coherence_seven_criteria": {
+    "business_scale": {
+      "status": "unverified",
+      "reason": "No se dispone de volumen real comparable de la MiPYME; corpus de 180 filas."
+    },
+    "ranges_and_units": {
+      "status": "pass",
+      "reason": "180 textos no vacios; todas las etiquetas pertenecen a las seis clases."
+    },
+    "logical_and_temporal": {
+      "status": "unverified",
+      "reason": "El CSV no conserva fecha, secuencia ni conversacion de origen."
+    },
+    "plausible_relationships": {
+      "status": "unverified",
+      "reason": "Sin origen por fila ni segunda anotacion no puede auditarse contra el negocio."
+    },
+    "signal_not_null_or_perfect": {
+      "status": "pass",
+      "reason": "Comparacion con DummyClassifier en la validacion descriptiva."
+    },
+    "apf2_data_contract": {
+      "status": "incomplete",
+      "reason": "Texto y etiqueta presentes; faltan origen, fecha e identificador de conversacion."
+    },
+    "real_and_simulated_mix": {
+      "status": "fail",
+      "reason": "No hay origen por fila ni 30 casos reales autorizados para evaluacion externa."
+    }
+  },
+  "improvement_eligibility": "exploratory_only; the seven coherence criteria do not all pass",
+  "limitations": [
+    "La fuente primaria de las 180 frases no fue documentada.",
+    "La prueba APF3 previa y el holdout APF2 ya fueron vistos; no son finales independientes.",
+    "APF3 corregido agrega control de integridad, no cambia la configuracion entrenada.",
+    "La confianza del clasificador no es una probabilidad calibrada de acierto."
+  ]
+}

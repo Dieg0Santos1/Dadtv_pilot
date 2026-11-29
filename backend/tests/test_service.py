@@ -286,5 +286,5 @@ def test_live_commerce_needs_an_active_sender():
     )
     import pytest
 
-    with pytest.raises(ValueError, match="envío"):
+    with pytest.raises(ValueError, match="compras reales"):
         settings.validate()

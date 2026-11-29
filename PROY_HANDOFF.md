@@ -1,0 +1,80 @@
+# PROY · entrega técnica para el informe
+
+**Estado:** implementación y pruebas locales terminadas; despliegue de este panel en la VM y validación con DadTvPlay pendientes. Este archivo separa hechos comprobados de trabajo pendiente.
+
+## Arquitectura y nivel de demo
+
+```mermaid
+flowchart LR
+  U[Cliente WhatsApp] --> W[WaSender webhook]
+  W --> B[FastAPI en VM Windows / NSSM]
+  B --> M[Modelo APF3 JSON: TF-IDF + regresión logística]
+  B --> Q[(SQLite: cola, historial, estado, model_events)]
+  B --> S[(Supabase DadTvStore: catálogo, cuenta, compras)]
+  B --> O[OpenAI: redacción, si está configurado]
+  A[Administrador] --> D[Panel /admin/dashboard]
+  D --> B
+```
+
+El backend utiliza el modelo exportado en el servidor. La entrada del mensaje queda en `inbox` y su predicción en `model_events`, vinculadas por cuenta e identificador de proveedor; el panel consulta SQLite. La tienda pública y Supabase son componentes comerciales existentes. **Nivel A del código integrado:** interfaz, backend, base de datos y modelo presentes. **Nivel A de la demo pública:** todavía no acreditado para esta versión porque falta instalar el paquete PROY en la VM y mostrar la URL en vivo. La URL histórica del bot es `https://size-crinkly-banana.ngrok-free.dev`; su estado y vigencia deben comprobarse el día de sustentación. El panel esperado tras instalar es `https://size-crinkly-banana.ngrok-free.dev/admin/dashboard`.
+
+## Requisitos y evidencia
+
+| Requisito | Estado comprobado | Evidencia o pendiente |
+|---|---|---|
+| Seis intenciones conectadas al flujo | Implementado; pruebas de rutas locales | `backend/bot/engine.py`, `backend/tests/test_intent_model.py` |
+| Panel de consultas, pedidos, reclamos y producto | Implementado y probado en demo aislada | `backend/dashboard/`, `backend/tests/test_analytics.py`, [`evidence/proy_dashboard_demo.json`](evidence/proy_dashboard_demo.json) |
+| Producto normalizado, sin llamar venta a una consulta | Implementado | `backend/bot/analytics.py`; conteo por conversación de 30 min en `repository.py` |
+| Reclamo → atención humana | Código y prueba local; operativa histórica APF3 | `backend/bot/engine.py`, `backend/tests/test_analytics.py`; falta captura de esta versión en VM |
+| Endpoint formal de inferencia | Implementado y probado; 422 vacío, 503 sin modelo/resultado inválido | [`docs/PROY_API_CONTRACT.md`](docs/PROY_API_CONTRACT.md), `backend/main.py` |
+| Predicción persistida con versión | Implementado en SQLite; demo local verificada | `model_events`, `model_event_products`, `input_sha256`, demo JSON |
+| Fallo, demora, resultado inválido | Pruebas locales; respuesta segura y sin cargo | `backend/tests/test_analytics.py` |
+| Comparación APF3 → corregido → PROY | Ejecutada en desarrollo, **descriptiva** | [`evidence/proy_model_comparison.json`](evidence/proy_model_comparison.json) |
+| Siete criterios de coherencia | Recalculados; varios no cumplen o no son verificables | `coherence_seven_criteria` en reporte JSON; la mejora no es calificable aún según consigna |
+| ≥30 mensajes reales autorizados y prueba externa intacta | **Pendiente**; 0 acreditados en este trabajo | [`docs/REAL_DATA_PROTOCOL.md`](docs/REAL_DATA_PROTOCOL.md) |
+| Dashboard y flujo en URL pública de esta versión | **Pendiente de despliegue y prueba en VM** | `scripts/deploy-proy-dashboard.ps1`; plan de demo abajo |
+| Probabilidad de renovación | **No implementada**: no existe conjunto de renovaciones/no renovaciones etiquetado | No mostrar una probabilidad inventada. Puede informarse vencimiento y compras reales desde Supabase. |
+| Ofertas guiadas por popularidad | **No implementadas**: la popularidad es descriptiva y puede sesgar recomendaciones | Primero validar stock, pertinencia y consentimiento comercial; medir conversión real. |
+| Validación empresarial, indicador APF1 antes/después, costos en soles y normativa implementada | **Pendientes de evidencia de DadTvPlay** | No estimar cifras sin mediciones ni afirmar cumplimiento legal. |
+
+## Observaciones APF3 → cambio → evidencia
+
+| Observación del reporte | Cambio aplicado | Evidencia / límite |
+|---|---|---|
+| Dataset mixto sin origen por fila; 180 filas y cuatro clases <30 | Validador de duplicados, etiquetas y posible PII; protocolo para reconstrucción autorizada | `train_proy_comparison.py`, `REAL_DATA_PROTOCOL.md`; **origen sigue sin acreditarse**, 0 casos reales externos |
+| Prueba APF3 y APF2 inspeccionadas | Excluidas de selección; nueva prueba externa opcional solo después de congelar configuración | `train_proy_comparison.py`; `external_test=null` |
+| Sin grilla ni CV de hiperparámetros | GridSearchCV 8 combinaciones, 3 pliegues estratificados solo sobre entrenamiento | `proy_search` en reporte JSON |
+| Falta umbral mínimo preregistrado | Se mantienen umbrales operativos configurables; no se afirma un umbral de calidad preregistrado retroactivamente | `Settings.intent_confidence_threshold`, `.intent_margin_threshold`; evaluación futura pendiente |
+| Contrato de inferencia solo lógico | Endpoint protegido y esquema de entrada/salida | `POST /admin/model/predict`, pruebas 401/422/200 |
+| 119 pruebas reportadas vs 101 recolectadas por el revisor | Instaladas dependencias de `requirements-dev.txt`; suite actual completa | 142 aprobadas en este entorno Windows; la cifra histórica 119 corresponde a otra versión/entorno y no se usa como resultado actual |
+| Riesgo de privacidad en SQLite/logs operativos | Panel oculta texto/teléfonos de predicción y usa Bearer; documentos distinguen lo pendiente | Es necesario definir retención, accesos, aviso y autorización antes de declarar cumplimiento |
+| Dos integrantes vs requisito 3–4 | Sin cambio técnico posible | Regularización académica a cargo del grupo |
+
+## Resultados reproducibles del modelo
+
+El CSV de desarrollo versionado contiene 180 frases con origen **no documentado**. Partición APF3: `train_test_split` estratificado, 20 % antigua cuarentena inspeccionada (`random_state=42`); del resto, 108 entrenamiento y 36 validación (`random_state=23`). TF-IDF y modelo se ajustan exclusivamente con entrenamiento. La búsqueda PROY usa `StratifiedKFold(3, shuffle=True, random_state=73)` dentro de esas 108 filas.
+
+| Configuración en las mismas 36 frases de validación descriptiva | Accuracy | Macro-F1 |
+|---|---:|---:|
+| APF3 entregado, configuración reproducida | 0,8333 | 0,8374 |
+| APF3 corregido, controles de integridad; mismos hiperparámetros | 0,8333 | 0,8374 |
+| PROY, seleccionada por CV | 0,8333 | 0,8374 |
+
+El candidato **no mejora**; se conserva el artefacto APF3, SHA-256 `e160a5adc3dfb3c7be65759ced6287d3a6817bf8e5f961916eeb22050d79297f`. La tabla no es evaluación final independiente ni prueba de generalización. Matrices de confusión, línea base Dummy, configuración y siete criterios completos están en [`evidence/proy_model_comparison.json`](evidence/proy_model_comparison.json). El script ejecutable es [`backend/train_proy_comparison.py`](backend/train_proy_comparison.py); dependencias en [`backend/requirements-training.txt`](backend/requirements-training.txt). `backend/bot/model/intent_apf3.json` es el artefacto servido.
+
+## Base de datos, privacidad y costos
+
+SQLite operativo: `inbox` guarda proveedor, teléfono, texto y estado de cola; `outbox` respuestas; `sessions` pausa y cotización; `history` conversación; `model_events` clase, confianza, margen, ruta, estado, versión, hora, huella de entrada y conversación; `model_event_products` plataformas mencionadas. Supabase conserva catálogo, clientes, billetera y operaciones comerciales; el panel nuevo no las copia ni calcula ventas. La normalización de productos usa nombres presentes en el catálogo real, no una séptima clase del modelo.
+
+El panel requiere token administrativo y no muestra texto o teléfono de las predicciones. El SQLite original sigue almacenando mensajes personales; no se verificaron política de retención, base de tratamiento, copias cifradas ni control de acceso al servidor. No afirmar cumplimiento normativo. Python, FastAPI y SQLite no tienen costo de licencia conocido; el costo de VM, ngrok, WaSender, OpenAI y mantenimiento en soles **no fue medido** aquí. DadTvPlay debe facilitar facturación, uso y horas para el análisis económico final.
+
+## Reproducción y demo
+
+1. Python 3.12: instalar `backend/requirements.lock`, `backend/requirements-dev.txt` y, para reentrenar, `backend/requirements-training.txt` en un entorno virtual. Ejecutar `python -m pytest -q backend/tests` (resultado local: **142 passed, 1 warning**, [salida completa](evidence/proy_pytest.txt)) y `PYTHONPATH=backend python backend/train_proy_comparison.py` (en PowerShell: `$env:PYTHONPATH='backend'`).
+2. Ejecutar `PYTHONPATH=backend python backend/scripts/demo_proy_dashboard.py`. Crea SQLite temporal, envía un mensaje sintético `Quiero Netflix`, comprueba 0→1 predicción y 0→1 interés, y rechaza texto vacío con 422. Evidencia [`evidence/proy_dashboard_demo.json`](evidence/proy_dashboard_demo.json). No usa WaSender, pagos ni clientes.
+3. En la VM, instalar el paquete PROY con `scripts/deploy-proy-dashboard.ps1`; el script respalda archivos, preserva `.env` y SQLite y mantiene el estado previo del servicio. Verificar `/health`, `GET /admin/status` y el SHA. Abrir `/admin/dashboard`, cargar token en la pestaña, anotar conteos; enviar **un mensaje de prueba nuevo** desde número autorizado a WhatsApp y comprobar que aparece en Predicciones recientes y cambia el conteo. Guardar captura del panel antes/después y log sin teléfono ni texto. Verificar 422 con texto vacío y 503 en entorno aislado con modelo defectuoso. No simular fallos en el servicio de producción.
+4. Para demo pública, comprobar desde otra red el dominio de ngrok antes de la sustentación. Proveer al jurado un token temporal de prueba por canal privado y revocarlo después; nunca incluir el token en el repositorio o el informe público.
+
+**Dependencias de DadTvPlay y del grupo:** autorización verificable para uso de al menos 30 registros reales; dos anotadores y acuerdo; dueño del negocio que vea el panel y entregue al menos dos recomendaciones; base y medición del indicador APF1; costos/facturas; revisión de privacidad; despliegue y capturas en la VM; constancia académica por tamaño del grupo. Sin ello, el informe debe indicar pendientes.
+
+**Prompts y validación humana:** [`docs/CODEX_PROMPTS_PROY.md`](docs/CODEX_PROMPTS_PROY.md). No se subieron claves, tokens, contactos ni comprobantes.

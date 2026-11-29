@@ -15,17 +15,21 @@ def incoming_webhook(payload, signature, settings, on_ignored=None):
     # WaSender documents the configured webhook secret in this header.
     if not valid_secret(signature, settings.wasender_webhook_secret):
         raise PermissionError("Webhook no autorizado")
-    if payload.get("event") != "messages.received":
+    if payload.get("event") not in {"messages.received", "messages.upsert", "messages-personal.received"}:
         return ignored("other_event")
     data = payload.get("data")
     if not isinstance(data, dict):
-        raise BusinessError("Payload inv�lido")
+        raise BusinessError("Payload inválido")
     message = data.get("messages")
+    if isinstance(message, list) and len(message) == 1:
+        message = message[0]
+    if message is None and isinstance(data.get("key"), dict):
+        message = data
     if not isinstance(message, dict):
-        raise BusinessError("Payload inv�lido")
+        raise BusinessError("Payload inválido")
     key = message.get("key")
     if not isinstance(key, dict):
-        raise BusinessError("Payload inv�lido")
+        raise BusinessError("Payload inválido")
     if key.get("fromMe") is not False:
         return ignored("outgoing_or_missing_origin")
     jid = key.get("remoteJid")

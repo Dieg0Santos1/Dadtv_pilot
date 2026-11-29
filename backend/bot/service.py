@@ -3,6 +3,7 @@ import logging
 import time
 
 from bot.domain import BusinessError
+from bot.analytics import catalog_interests
 from bot.recharge import WhatsAppRecharge
 from bot.transport import contact_allowed
 
@@ -62,6 +63,20 @@ class BotService:
                     reply = await self.engine.handle(
                         phone, text, any(row["attachment"] for row in batch), state, history, batch_id
                     )
+                model_event = reply.model_event
+                if (
+                    model_event and model_event["status"] == "ok"
+                    and model_event["route"] != "clarification"
+                    and model_event["intent"] in {"consulta", "pedido"}
+                ):
+                    try:
+                        listed_method = getattr(
+                            self.engine.catalog, "listed_products", self.engine.catalog.products
+                        )
+                        listed = await asyncio.to_thread(listed_method)
+                        model_event["products"] = catalog_interests(text, listed)
+                    except Exception as error:
+                        logger.warning("No se pudo identificar producto para metricas: %s", type(error).__name__)
                 support_alert = None
                 alert_phone = self.settings.support_alert_phone
                 if (
@@ -83,6 +98,7 @@ class BotService:
                     reply.state,
                     reply.history_text,
                     support_alert,
+                    model_event,
                 )
             except BusinessError as error:
                 await asyncio.to_thread(self.repository.complete, batch, str(error), state)

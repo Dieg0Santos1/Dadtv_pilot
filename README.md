@@ -1,6 +1,8 @@
 # DadTvPlay — chatbot de ventas
 
-Backend FastAPI para atender por WhatsApp y consultar el catálogo de **DadTvStore** en Supabase. La prueba actual usa WaSender y está restringida a un número autorizado. La recarga, compra y renovación reales se probaron con esa cuenta el 15 de octubre de 2026; comprueba el estado de la VM antes de cada demostración. La integración del clasificador APF3 se documenta en [APF3_CLASIFICADOR.md](APF3_CLASIFICADOR.md).
+> **PROY 2026-2:** el panel de consultas/reclamos y la comparación del modelo se documentan en [PROY_HANDOFF.md](PROY_HANDOFF.md). Esta versión se probó localmente; el despliegue PROY en la VM y la prueba externa con 30 registros reales autorizados siguen pendientes. Consulta ese handoff para el estado vigente de cada requisito.
+
+Backend FastAPI para atender por WhatsApp y consultar el catálogo de **DadTvStore** en Supabase. WaSender se abrió posteriormente a otros contactos; comprueba la configuración y el estado de la VM antes de cada demostración. La recarga, compra y renovación reales se probaron con una cuenta de prueba el 15 de octubre de 2026. La integración del clasificador APF3 se documenta en [APF3_CLASIFICADOR.md](APF3_CLASIFICADOR.md).
 
 Para alojarlo en un servidor Windows con NSSM/WinSW y un proxy HTTPS fijo, consulta [WINDOWS_SERVER.md](WINDOWS_SERVER.md).
 
@@ -76,7 +78,7 @@ cd D:\CODE\dadtvplay-pilot\backend
 | `POST /admin/conversations/pause` | JSON `{"phone":"519...","paused":true}`. Usar `false` para reanudar. |
 | `POST /admin/queue/retry` | Reintentar mensajes fallidos después de corregir su causa. Puede reenviar un mensaje cuyo resultado de red fuera ambiguo. |
 
-La solicitud de asesor guarda una conversación pausada; **no envía avisos al administrador**. El operador debe consultar la bandeja administrativa. Todavía no incluye una interfaz gráfica para asesores.
+La solicitud de asesor guarda una conversación pausada y puede enviar un aviso al contacto configurado para soporte. El panel PROY muestra los chats derivados al asesor; su despliegue en la VM debe verificarse antes de presentarlo como operativo allí.
 
 ## Conectar el número de prueba
 

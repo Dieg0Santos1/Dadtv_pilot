@@ -1,8 +1,11 @@
 import asyncio
 import logging
+import math
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal
 from uuid import uuid4
 
 from bot.assistant import OpenAIAssistant, RuleAssistant
@@ -10,7 +13,7 @@ from bot.catalog import DemoCatalog, StoreCatalog
 from bot.commerce import DemoCommerce, StoreCommerce
 from bot.domain import BusinessError, phone_number
 from bot.engine import Engine
-from bot.intent_model import IntentModel
+from bot.intent_model import INTENTS, IntentModel, IntentPrediction
 from bot.repository import Repository
 from bot.service import BotService
 from bot.settings import Settings
@@ -18,10 +21,11 @@ from bot.transport import Wamundo, contact_allowed, incoming_webhook, valid_secr
 from bot.wasender import WaSender, outgoing_control
 from bot.wasender import incoming_webhook as incoming_wasender_webhook
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 # Uvicorn configura sus propios loggers, pero no emite INFO de dadtv.bot por
-# defecto. Mantener un handler propio hace visibles intenci�n, confianza y
+# defecto. Mantener un handler propio hace visibles intención, confianza y
 # ruta en la salida de error capturada por el servicio Windows.
 bot_logger = logging.getLogger("dadtv.bot")
 bot_logger.setLevel(logging.INFO)
@@ -81,6 +85,19 @@ class PauseRequest(BaseModel):
     paused: bool
 
 
+class PredictRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4096)
+
+
+class PredictResponse(BaseModel):
+    intent: Literal["consulta", "pedido", "reclamo", "fuera_de_tema", "ofensivo", "spam"]
+    confidence: float = Field(ge=0, le=1)
+    margin: float = Field(ge=0, le=1)
+    in_vocabulary: bool
+    model_sha256: str
+    action: Literal["read_only"]
+
+
 def create_app(settings=None, service=None):
     settings = settings or Settings.from_env()
 
@@ -99,7 +116,7 @@ def create_app(settings=None, service=None):
             ):
                 tasks.append(asyncio.create_task(active.poller()))
         logging.getLogger("dadtv.bot").info(
-            "Bot iniciado: modo=%s engine=%s env�o=%s comercio=%s",
+            "Bot iniciado: modo=%s engine=%s envío=%s comercio=%s",
             settings.mode,
             settings.engine,
             settings.send_enabled,
@@ -142,11 +159,77 @@ def create_app(settings=None, service=None):
             "intent_model_enabled": settings.intent_model_enabled,
             "intent_model_classes": list(app.state.bot.engine.intent_model.classes)
             if app.state.bot.engine.intent_model else [],
+            "intent_model_sha256": getattr(app.state.bot.engine.intent_model, "artifact_sha256", ""),
             "test_contacts_only": settings.test_contacts_only,
             "allowed_contact_count": len(settings.allowed_phones),
             "queue": await asyncio.to_thread(request.app.state.bot.repository.stats),
             "wasender_webhook": app.state.webhook_diagnostics if settings.provider == "wasender" else None,
         }
+
+    @app.get("/admin/analytics", dependencies=[Depends(admin)])
+    async def analytics(request: Request, days: int = 7):
+        if days not in {1, 7, 30, 90}:
+            raise HTTPException(422, "El periodo debe ser 1, 7, 30 o 90 dias.")
+        return await asyncio.to_thread(request.app.state.bot.repository.dashboard_summary, days)
+
+    @app.get("/admin/analytics/handovers", dependencies=[Depends(admin)])
+    async def analytics_handovers(request: Request):
+        return await asyncio.to_thread(request.app.state.bot.repository.pending_handoffs)
+
+    @app.get("/admin/analytics/recent", dependencies=[Depends(admin)])
+    async def analytics_recent(request: Request):
+        return await asyncio.to_thread(request.app.state.bot.repository.recent_model_events)
+
+    @app.post("/admin/model/predict", dependencies=[Depends(admin)], response_model=PredictResponse)
+    async def predict_intent(body: PredictRequest, request: Request):
+        """Read-only inference contract. It does not enqueue, reply or verify payments."""
+        if not body.text.strip():
+            raise HTTPException(422, "El texto no puede estar vacio.")
+        model = request.app.state.bot.engine.intent_model
+        if model is None:
+            raise HTTPException(503, "El clasificador no esta disponible.")
+        try:
+            prediction = await asyncio.wait_for(
+                asyncio.to_thread(model.predict, body.text), timeout=0.75
+            )
+            if not (
+                isinstance(prediction, IntentPrediction)
+                and prediction.intent in INTENTS
+                and isinstance(prediction.in_vocabulary, bool)
+                and 0 <= prediction.confidence <= 1
+                and 0 <= prediction.margin <= 1
+                and all(map(math.isfinite, (prediction.confidence, prediction.margin)))
+            ):
+                raise ValueError("Invalid model output")
+        except Exception:
+            raise HTTPException(503, "No se pudo obtener una prediccion valida.") from None
+        return {
+            "intent": prediction.intent,
+            "confidence": prediction.confidence,
+            "margin": prediction.margin,
+            "in_vocabulary": prediction.in_vocabulary,
+            "model_sha256": getattr(model, "artifact_sha256", ""),
+            "action": "read_only",
+        }
+
+    dashboard_dir = Path(__file__).resolve().parent / "dashboard"
+
+    @app.get("/admin/dashboard")
+    def dashboard_page():
+        return FileResponse(
+            dashboard_dir / "index.html", media_type="text/html",
+            headers={"Cache-Control": "no-store", "Content-Security-Policy":
+                     "default-src 'self'; connect-src 'self'; style-src 'self'; "
+                     "script-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'"},
+        )
+
+    @app.get("/admin/dashboard.css")
+    def dashboard_css():
+        return FileResponse(dashboard_dir / "dashboard.css", media_type="text/css")
+
+    @app.get("/admin/dashboard.js")
+    def dashboard_js():
+        return FileResponse(dashboard_dir / "dashboard.js", media_type="text/javascript")
 
     @app.post("/admin/demo/chat", dependencies=[Depends(admin)])
     async def demo_chat(body: DemoMessage, request: Request):
@@ -157,7 +240,7 @@ def create_app(settings=None, service=None):
         except BusinessError as error:
             raise HTTPException(422, str(error)) from None
         if not body.message.strip() and not body.attachment:
-            raise HTTPException(422, "Env�a texto o un adjunto de prueba")
+            raise HTTPException(422, "Envía texto o un adjunto de prueba")
         active = request.app.state.bot
         async with active.demo_lock:
             inserted = await asyncio.to_thread(
@@ -241,7 +324,7 @@ def create_app(settings=None, service=None):
         except PermissionError:
             raise HTTPException(401, "Webhook no autorizado") from None
         except (ValueError, BusinessError):
-            raise HTTPException(422, "Payload inv�lido") from None
+            raise HTTPException(422, "Payload inválido") from None
         if not message:
             return {"ok": True, "ignored": True}
         inserted = await asyncio.to_thread(
@@ -269,19 +352,22 @@ def create_app(settings=None, service=None):
                     payload, request.headers.get("X-Webhook-Signature"), settings,
                     on_ignored=ignored_reasons.append,
                 )
-                if not control:
+                if not control and payload.get("event") == "message.sent":
                     record_webhook("outgoing_" + (ignored_reasons[0] if ignored_reasons else "ignored"))
                     return {"ok": True, "ignored": True}
-                phone, paused = control
-                if phone.endswith("@lid"):
-                    try:
-                        phone = await request.app.state.bot.transport.resolve_lid(phone)
-                    except BusinessError:
-                        record_webhook("owner_lid_resolution_failed")
-                        raise HTTPException(503, "No se pudo identificar el chat saliente") from None
-                await asyncio.to_thread(request.app.state.bot.repository.pause, phone, paused)
-                record_webhook("manual_pause" if paused else "manual_resume")
-                return {"ok": True, "manual_control": "paused" if paused else "resumed"}
+                if control:
+                    phone, paused = control
+                    if phone.endswith("@lid"):
+                        try:
+                            phone = await request.app.state.bot.transport.resolve_lid(phone)
+                        except BusinessError:
+                            record_webhook("owner_lid_resolution_failed")
+                            raise HTTPException(503, "No se pudo identificar el chat saliente") from None
+                    await asyncio.to_thread(request.app.state.bot.repository.pause, phone, paused)
+                    record_webhook("manual_pause" if paused else "manual_resume")
+                    return {"ok": True, "manual_control": "paused" if paused else "resumed"}
+                # messages.upsert includes incoming messages as well. Let the
+                # incoming parser inspect fromMe; the inbox deduplicates by ID.
             message = incoming_wasender_webhook(
                 payload,
                 request.headers.get("X-Webhook-Signature"),
@@ -293,7 +379,7 @@ def create_app(settings=None, service=None):
             raise HTTPException(401, "Webhook no autorizado") from None
         except (ValueError, BusinessError):
             record_webhook("invalid_payload")
-            raise HTTPException(422, "Payload inv�lido") from None
+            raise HTTPException(422, "Payload inválido") from None
         if not message:
             return {"ok": True, "ignored": True}
         if message["phone"].endswith("@lid"):

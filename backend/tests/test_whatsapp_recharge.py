@@ -96,7 +96,7 @@ def test_rejects_untrusted_decrypted_media_url():
                 "20.00",
             )
 
-    with pytest.raises(BusinessError, match="direcci�n v�lida"):
+    with pytest.raises(BusinessError, match="captura"):
         asyncio.run(run())
 
 

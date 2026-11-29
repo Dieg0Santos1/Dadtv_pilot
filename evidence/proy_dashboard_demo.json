@@ -1,0 +1,25 @@
+{
+  "environment": "isolated demo; synthetic contact; no external sends or sales",
+  "input": "Quiero Netflix",
+  "before_messages": 0,
+  "http_chat": 200,
+  "stored_prediction": {
+    "intent": "pedido",
+    "confidence": 0.8457713276960399,
+    "margin": 0.7964426463560463,
+    "route": "quote",
+    "status": "ok",
+    "model_sha256": "e160a5adc3dfb3c7be65759ced6287d3a6817bf8e5f961916eeb22050d79297f",
+    "input_sha256": "a9b3c33130eb48798a950633706b583a0707cacfebe2f96ed76a9c86b50d5039"
+  },
+  "after_messages": 1,
+  "product_interest_conversations": [
+    {
+      "key": "netflix",
+      "name": "Netflix",
+      "conversations": 1
+    }
+  ],
+  "invalid_input_http": 422,
+  "invalid_input_detail": "El texto no puede estar vacio."
+}

@@ -1,6 +1,7 @@
 import asyncio
 import copy
 import logging
+import math
 import re
 import time
 from dataclasses import dataclass, replace
@@ -20,6 +21,7 @@ from bot.conversation import (
     wallet_note,
 )
 from bot.domain import BusinessError, affirmative, money, negative, normalize
+from bot.intent_model import INTENTS, IntentPrediction
 
 
 @dataclass
@@ -29,6 +31,18 @@ class Reply:
     history_text: str | None = None
     fragments: dict | None = None
     event: str = ""
+    route: str = ""
+    model_event: dict | None = None
+
+
+def asks_for_available_catalog(text):
+    """Recognize an explicit, read-only request to browse the store catalog."""
+    norm = normalize(text)
+    return bool(
+        re.search(r"\b(?:plataformas?|catalogo|planes|productos|servicios)\b", norm)
+        and re.search(r"\b(?:ver|mostrar|muestrame|listar|tienen|hay|disponibles?|ofrecen)\b", norm)
+        and not re.search(r"\b(?:diferencia|comparar|comparacion|versus|vs|conviene)\b", norm)
+    )
 
 
 class Engine:
@@ -47,15 +61,42 @@ class Engine:
         prediction = None
         if self.intent_model and text.strip():
             try:
-                prediction = self.intent_model.predict(text)
+                prediction = await asyncio.wait_for(
+                    asyncio.to_thread(self.intent_model.predict, text), timeout=0.75
+                )
+                if not (
+                    isinstance(prediction, IntentPrediction)
+                    and prediction.intent in INTENTS
+                    and isinstance(prediction.in_vocabulary, bool)
+                    and math.isfinite(prediction.confidence)
+                    and math.isfinite(prediction.margin)
+                    and 0 <= prediction.confidence <= 1
+                    and 0 <= prediction.margin <= 1
+                ):
+                    raise ValueError("Prediccion invalida")
                 logging.getLogger("dadtv.bot").info(
                     "intent_ml=%s confidence=%.3f margin=%.3f in_vocabulary=%s",
                     prediction.intent, prediction.confidence, prediction.margin,
                     prediction.in_vocabulary,
                 )
-            except Exception as error:
-                logging.getLogger("dadtv.bot").error(
-                    "Fallo clasificador APF3: %s", type(error).__name__
+            except (TimeoutError, Exception) as error:
+                status = (
+                    "timeout" if isinstance(error, TimeoutError)
+                    else "invalid" if isinstance(error, ValueError)
+                    else "error"
+                )
+                logging.getLogger("dadtv.bot").warning(
+                    "route_ml=safe_fallback model_status=%s", status
+                )
+                return Reply(
+                    "No pude interpretar tu mensaje en este momento. "
+                    "Dime qué plataforma buscas o escribe «asesor» si necesitas ayuda.",
+                    copy.deepcopy(state), route="safe_fallback",
+                    model_event={
+                        "intent": None, "confidence": None, "margin": None,
+                        "route": "safe_fallback", "status": status,
+                        "model_sha256": getattr(self.intent_model, "artifact_sha256", ""),
+                    },
                 )
         try:
             customer = await asyncio.to_thread(self.catalog.customer, phone)
@@ -65,6 +106,16 @@ class Engine:
         reply = await self._handle(
             phone, text, attachment, state, history, batch_id, customer, context, prediction
         )
+        if prediction:
+            route = reply.route or (
+                "human_handoff" if reply.state.get("human_paused") and not state.get("human_paused")
+                else reply.event or "rule_or_assistant"
+            )
+            reply.model_event = {
+                "intent": prediction.intent, "confidence": prediction.confidence,
+                "margin": prediction.margin, "route": route, "status": "ok",
+                "model_sha256": getattr(self.intent_model, "artifact_sha256", ""),
+            }
         if reply.fragments:
             fragments = dict(reply.fragments)
             if not context["registered"] and reply.event in {"greeting", "unavailable"}:
@@ -283,17 +334,25 @@ class Engine:
         if self.intent_model and not affirmative(text) and (
             not pending or (prediction and prediction.intent == "reclamo")
         ):
+            catalog_browse = bool(
+                prediction and prediction.intent == "consulta"
+                and prediction.in_vocabulary
+                and prediction.margin >= self.settings.intent_margin_threshold
+                and asks_for_available_catalog(text)
+            )
             confident = bool(
                 prediction and prediction.in_vocabulary
                 and prediction.confidence >= self.settings.intent_confidence_threshold
                 and prediction.margin >= self.settings.intent_margin_threshold
+            ) or catalog_browse
+            route = "consulta_catalogo" if catalog_browse else (
+                prediction.intent if confident else "clarification"
             )
-            route = prediction.intent if confident else "clarification"
             logging.getLogger("dadtv.bot").info("route_ml=%s", route)
             if not confident:
                 return Reply(
                     "No estoy seguro de lo que necesitas. ¿Quieres consultar un producto, "
-                    "hacer un pedido o hablar con un asesor?", state,
+                    "hacer un pedido o hablar con un asesor?", state, route="clarification",
                 )
             if route == "reclamo":
                 state.update(human_paused=True, pending=None)
@@ -403,6 +462,14 @@ class Engine:
             ]
             decision = await self.assistant.decide(text, offered, history, pending, context)
             action = decision["action"]
+            if (
+                self.intent_model and prediction and prediction.intent == "consulta"
+                and asks_for_available_catalog(text) and not pending and not mentioned
+            ):
+                # A request to browse is informational. Show only available
+                # platforms even if the language model inferred an order.
+                action = "chat"
+                decision = {"action": "chat", "selections": [], "product_ids": []}
             if self.intent_model and prediction and not pending:
                 if prediction.intent == "consulta" and action == "order":
                     action = "catalog"
