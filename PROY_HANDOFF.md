@@ -2,6 +2,8 @@
 
 **Estado:** implementación y pruebas locales terminadas; despliegue de este panel en la VM y validación con DadTvPlay pendientes. Este archivo separa hechos comprobados de trabajo pendiente.
 
+**Código publicado:** commit [`36eee09`](https://github.com/Dieg0Santos1/Dadtv_pilot/commit/36eee09) en `main`. El paquete para copiar a la VM se genera con [`scripts/build-proy-package.py`](scripts/build-proy-package.py) y queda en `D:\CODE\dadtvplay-proy-dashboard.zip` en este equipo; no contiene `.env` ni la base de datos.
+
 ## Arquitectura y nivel de demo
 
 ```mermaid
