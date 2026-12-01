@@ -4,6 +4,8 @@ const labels = {
   fuera_de_tema: 'Fuera de tema', ofensivo: 'Ofensivo', spam: 'Spam',
 };
 let token = '';
+const pageSize = 10;
+const rankings = {};
 
 function row(target, name, value, href) {
   const item = document.createElement('div');
@@ -24,13 +26,40 @@ function empty(target, message) {
   target.append(item);
 }
 
-function ranked(target, entries, field, unit, noData) {
+function showRanking(targetId) {
+  const { entries, field, unit, noData, pagerId } = rankings[targetId];
+  const target = $(targetId);
+  const pager = $(pagerId);
   target.replaceChildren();
+  pager.replaceChildren();
   if (!entries.length) { empty(target, noData); return; }
-  entries.forEach((entry, index) => {
+  const pageCount = Math.ceil(entries.length / pageSize);
+  const page = Math.min(rankings[targetId].page, pageCount - 1);
+  const start = page * pageSize;
+  entries.slice(start, start + pageSize).forEach((entry, offset) => {
+    const index = start + offset;
     const tag = entries.length === 1 ? 'Única' : index === 0 ? 'Más' : index === entries.length - 1 ? 'Menos' : '';
     row(target, `${tag ? tag + ': ' : ''}${entry.name}`, `${entry[field]} ${unit}`);
   });
+  if (pageCount === 1) return;
+  const previous = document.createElement('button');
+  previous.type = 'button';
+  previous.textContent = 'Anterior';
+  previous.disabled = page === 0;
+  previous.addEventListener('click', () => { rankings[targetId].page = page - 1; showRanking(targetId); });
+  const position = document.createElement('span');
+  position.textContent = `${start + 1}–${Math.min(start + pageSize, entries.length)} de ${entries.length}`;
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.textContent = 'Siguiente';
+  next.disabled = page === pageCount - 1;
+  next.addEventListener('click', () => { rankings[targetId].page = page + 1; showRanking(targetId); });
+  pager.append(previous, position, next);
+}
+
+function ranked(targetId, pagerId, entries, field, unit, noData) {
+  rankings[targetId] = { entries, field, unit, noData, pagerId, page: 0 };
+  showRanking(targetId);
 }
 
 async function get(path) {
@@ -82,7 +111,7 @@ async function load() {
     $('pedidos').textContent = active.intent_conversations.pedido ?? 0;
     $('reclamos').textContent = active.intent_conversations.reclamo ?? 0;
     $('fallos').textContent = active.model_failures;
-    ranked($('products'), active.product_interest_conversations, 'conversations', 'conversación(es)',
+    ranked('products', 'products-pager', active.product_interest_conversations, 'conversations', 'conversación(es)',
       'No hay plataformas identificadas en este período.');
     $('intents').replaceChildren();
     for (const [key, label] of Object.entries(labels)) {
@@ -103,7 +132,7 @@ async function load() {
       const score = event.confidence == null ? 'sin confianza' : `${Math.round(event.confidence * 100)} %`;
       row($('recent'), `${when} · ${label} · ${event.route} · ${score}`, event.status);
     }
-    if (!recent.length) empty($('recent'), 'Aún no hay predicciones nuevas registradas.');
+    if (!recent.length) empty($('recent'), 'Aún no hay predicciones nuevas. El historial inferido no crea eventos; estos aparecen cuando el bot procesa mensajes con el modelo activo.');
     if (commerce) {
       $('ventas').textContent = commerce.confirmed_sales;
       $('renovaciones').textContent = commerce.recorded_renewals;
@@ -111,12 +140,12 @@ async function load() {
         ? 'Sin datos' : `${commerce.observed_renewal.percent} %`;
       $('sin-plataforma').textContent = commerce.unmapped_sales;
       $('renewal-note').textContent = commerce.observed_renewal.label;
-      ranked($('sales-products'), commerce.platform_sales, 'confirmed_sales', 'venta(s)',
+      ranked('sales-products', 'sales-products-pager', commerce.platform_sales, 'confirmed_sales', 'venta(s)',
         'No hay compras con plataforma identificable en este período.');
     } else {
       for (const id of ['ventas', 'renovaciones', 'tasa', 'sin-plataforma']) $(id).textContent = '—';
-      $('sales-products').replaceChildren();
-      empty($('sales-products'), 'No se pudieron consultar las ventas de Supabase.');
+      ranked('sales-products', 'sales-products-pager', [], 'confirmed_sales', 'venta(s)',
+        'No se pudieron consultar las ventas de Supabase.');
     }
     $('foot').textContent = `${active.messages_classified} mensajes en ${days} día(s); `
       + `${active.conversations} conversaciones; ${active.clarifications} aclaraciones. ${active.counting_rule}`;

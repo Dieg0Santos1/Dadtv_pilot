@@ -6,11 +6,31 @@ El servidor responde a `POST /webhook/wasender` con `{"ok":true,"ignored":true,"
 
 ## VM Windows
 
-El paquete `dadtvplay-dashboard-only-v4.zip` actualiza el servicio NSSM `DadTvDashboard` en `127.0.0.1:8000` y deja `DadTvBot` detenido. Ambos no pueden ocupar el puerto a la vez. El script deja `DadTvBot` en inicio manual y `DadTvDashboard` en inicio automático para evitar conflictos tras reiniciar Windows. Conserva `.env` y la base de datos, y respalda los archivos que sustituye. V4 añade métricas comerciales reales, inferencia histórica diferenciada y sesión de navegador de siete días. El formulario de acceso desaparece al entrar y vuelve si la sesión caduca o se cierra.
+El paquete opcional `dadtvplay-dashboard-only-v5.zip` actualiza el servicio NSSM `DadTvDashboard` en `127.0.0.1:8000` y deja `DadTvBot` detenido. Ambos no pueden ocupar el puerto a la vez. El script deja `DadTvBot` en inicio manual y `DadTvDashboard` en inicio automático para evitar conflictos tras reiniciar Windows. Conserva `.env` y la base de datos, y respalda los archivos que sustituye. V5 añade métricas comerciales reales, inferencia histórica diferenciada, sesión de navegador de siete días y paginación de diez plataformas por listado. El formulario de acceso desaparece al entrar y vuelve si la sesión caduca o se cierra.
+
+### Actualizar desde Git en la VM, sin transferir paquetes
+
+Con Git para Windows disponible, clona **una sola vez** este repositorio público en una carpeta separada de la instalación operativa. No inicialices Git en `C:\DadTvPlay-Pilot`: esa carpeta contiene `.env` y la base SQLite. En PowerShell como administrador:
+
+```powershell
+git clone https://github.com/Dieg0Santos1/Dadtv_pilot.git C:\DadTvPilotSource
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\DadTvPilotSource\scripts\deploy-dashboard-only.ps1'
+```
+
+En actualizaciones siguientes:
+
+```powershell
+git -C C:\DadTvPilotSource pull --ff-only origin main
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\DadTvPilotSource\scripts\deploy-dashboard-only.ps1'
+```
+
+El script comprueba que `DadTvBot` esté detenido, respalda los archivos que sustituye, reinicia únicamente `DadTvDashboard` y verifica `/health`. Desde VS Code abierto en la VM también se pueden ejecutar esos comandos en la terminal integrada; Codex en esa VM puede editar y desplegar allí si tiene acceso al repositorio y al servicio. No se debe copiar `.env` al repositorio ni compartir su contenido en el chat.
 
 Si el túnel ngrok existente sigue encaminando `https://size-crinkly-banana.ngrok-free.dev` a `127.0.0.1:8000`, el panel estará en `https://size-crinkly-banana.ngrok-free.dev/admin/dashboard` desde cualquier dispositivo. La ruta `/health` debe indicar `mode=dashboard_only` y `bot_active=false`. La URL solo funcionará mientras el túnel esté activo; el despliegue de ngrok como servicio no forma parte de este paquete.
 
 Las **predicciones nuevas** pueden comenzar en cero: instalar código nuevo mientras el bot estaba detenido no genera eventos retroactivos. La vista **Histórico inferido** reclasifica localmente los textos de `inbox` guardados antes del primer evento PROY, sin modificar SQLite ni presentar esas clases como decisiones tomadas en el pasado. Incluye mensajes de pruebas controladas y etiquetas no revisadas. La vista **Predicciones del bot PROY** muestra únicamente `model_events` persistidos por el flujo real.
+
+«Predicciones recientes» muestra hasta 20 eventos `model_events` con fecha, intención, confianza, ruta y estado para auditar la integración del clasificador. No genera datos de ejemplo. Permanece vacío si el bot estuvo detenido o todavía no procesó mensajes con esta versión. Los dos rankings de plataformas se paginan de diez en diez en el navegador, sin cambiar el cálculo de los totales.
 
 Las compras confirmadas se cuentan por `pagos_ventas.tipo=venta` y `venta_id` distinto, enlazadas con `ventas → cuentas_servicios → servicios`. Las renovaciones del período son pagos `tipo=renovacion`. Si una venta perdió el enlace a su servicio, queda en “sin plataforma identificable”; los pagos de combos sin `venta_id` se excluyen. Los rankings incluyen plataformas del catálogo con cero consultas o ventas. La fracción histórica de ventas pagadas que alguna vez registraron una renovación se calcula sobre **todo el historial**, con numerador y denominador; los demás recuentos respetan el período elegido. Incluye compras recientes todavía no elegibles para renovar, por lo que **no es una probabilidad predictiva**. El panel separa claramente consultas de ventas.
 

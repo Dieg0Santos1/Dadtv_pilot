@@ -37,12 +37,12 @@
         <article><span>Ventas sin plataforma identificable</span><strong id="sin-plataforma">—</strong><small>No se asignan a una marca por suposición</small></article>
       </div>
       <div class="grid">
-        <section class="panel"><h2>Plataformas más y menos consultadas</h2><p>Conversaciones con intención de consulta o pedido y una plataforma mencionada. Incluye pruebas si eliges histórico inferido. Una conversación cuenta una vez por plataforma. Se incluyen plataformas del catálogo con cero consultas.</p><div id="products" class="list"></div></section>
-        <section class="panel"><h2>Plataformas más y menos compradas</h2><p>Ventas con pago confirmado en Supabase y plataforma identificable. Se incluyen plataformas del catálogo con cero ventas. Las ventas sin enlace a un servicio se muestran aparte.</p><div id="sales-products" class="list"></div></section>
+        <section class="panel"><h2>Plataformas más y menos consultadas</h2><p>Conversaciones con intención de consulta o pedido y una plataforma mencionada. Incluye pruebas si eliges histórico inferido. Una conversación cuenta una vez por plataforma. Se incluyen plataformas del catálogo con cero consultas.</p><div id="products" class="list"></div><div id="products-pager" class="pager" aria-label="Páginas de plataformas consultadas"></div></section>
+        <section class="panel"><h2>Plataformas más y menos compradas</h2><p>Ventas con pago confirmado en Supabase y plataforma identificable. Se incluyen plataformas del catálogo con cero ventas. Las ventas sin enlace a un servicio se muestran aparte.</p><div id="sales-products" class="list"></div><div id="sales-products-pager" class="pager" aria-label="Páginas de plataformas compradas"></div></section>
         <section class="panel"><h2>Seis intenciones</h2><p>Una conversación puede aparecer en más de una clase si cambió de tema.</p><div id="intents" class="list"></div></section>
       </div>
       <section class="panel"><h2>Atención humana pendiente</h2><p>Chats pausados para que el equipo los atienda. El enlace abre WhatsApp; el panel no responde por sí solo.</p><div id="paused" class="list"></div></section>
-      <section class="panel"><h2>Predicciones recientes</h2><p>La intención, confianza y ruta quedan guardadas en SQLite. El identificador de entrada es una huella; el texto y el teléfono no se muestran en este panel.</p><div id="recent" class="list"></div></section>
+      <section class="panel"><h2>Predicciones recientes</h2><p>Auditoría de los últimos mensajes procesados por el clasificador: intención, confianza, ruta y resultado guardados en SQLite. Permite comprobar que el modelo participa en el flujo. Solo aparecen eventos nuevos cuando el bot está activo; el texto y el teléfono no se muestran.</p><div id="recent" class="list"></div></section>
       <p class="foot" id="foot"></p>
       <p class="foot" id="renewal-note">La fracción histórica de ventas renovadas no predice si una cuenta individual renovará. Todavía no existe un modelo de renovación entrenado y validado.</p>
     </section>
