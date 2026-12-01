@@ -53,7 +53,6 @@ async function loginIfNeeded() {
   if (!response.ok) throw new Error('Token incorrecto.');
   $('token').value = '';
   token = '';
-  $('logout').hidden = false;
 }
 
 async function load() {
@@ -123,10 +122,15 @@ async function load() {
       + `${active.conversations} conversaciones; ${active.clarifications} aclaraciones. ${active.counting_rule}`;
     $('results').hidden = false;
     $('logout').hidden = false;
+    $('access').hidden = token === '';
   } catch (error) {
     $('error').textContent = error.message || 'No se pudo consultar el panel.';
     $('error').hidden = false;
     $('results').hidden = true;
+    if (error.message?.includes('Token incorrecto') || error.message?.includes('sesión vencida')) {
+      $('access').hidden = false;
+      $('logout').hidden = true;
+    }
   } finally { $('load').disabled = false; }
 }
 
@@ -135,6 +139,8 @@ async function logout() {
   token = '';
   $('token').value = '';
   $('logout').hidden = true;
+  $('access').hidden = false;
+  $('error').hidden = true;
   $('results').hidden = true;
 }
 

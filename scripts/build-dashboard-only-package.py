@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT.parent / "dadtvplay-dashboard-only-v3.zip"
+OUTPUT = ROOT.parent / "dadtvplay-dashboard-only-v4.zip"
 FILES = (
     "backend/dashboard_server.py",
     "backend/bot/analytics.py",

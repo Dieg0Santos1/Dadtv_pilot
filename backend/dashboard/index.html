@@ -12,15 +12,15 @@
     <header class="top">
       <div><span class="eyebrow">DadTvPlay · panel privado</span><h1>Consultas y reclamos</h1>
         <p>Intenciones del bot y menciones de productos del catálogo. Las menciones no son ventas.</p></div>
-      <div class="controls"><label for="days">Período</label><select id="days"><option value="1">Últimas 24 horas</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option><option value="90" selected>Últimos 90 días</option></select><label for="source">Origen de las intenciones</label><select id="source"><option value="history" selected>Histórico inferido</option><option value="live">Predicciones del bot PROY</option></select></div>
+      <div class="controls"><label for="days">Período</label><select id="days"><option value="1">Últimas 24 horas</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option><option value="90" selected>Últimos 90 días</option></select><label for="source">Origen de las intenciones</label><select id="source"><option value="history" selected>Histórico inferido</option><option value="live">Predicciones del bot PROY</option></select><button id="logout" type="button" hidden>Cerrar sesión</button></div>
     </header>
 
-    <section class="access" aria-label="Acceso administrativo">
+    <section id="access" class="access" aria-label="Acceso administrativo">
       <label for="token">Token administrativo de la VM</label>
-      <div class="access-row"><input id="token" type="password" autocomplete="off" placeholder="Pégalo aquí para entrar"><button id="load" type="button">Consultar datos</button><button id="logout" type="button" hidden>Cerrar sesión</button></div>
+      <div class="access-row"><input id="token" type="password" autocomplete="off" placeholder="Pégalo aquí para entrar"><button id="load" type="button">Consultar datos</button></div>
       <small>El panel independiente puede recordar este navegador durante 7 días con una cookie protegida. El token no se guarda en el navegador.</small>
-      <p id="error" role="alert" hidden></p>
     </section>
+    <p id="error" role="alert" hidden></p>
 
     <section id="results" hidden>
       <p class="foot" id="source-note"></p>
