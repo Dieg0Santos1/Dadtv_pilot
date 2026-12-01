@@ -4,7 +4,7 @@
 
 **Código publicado:** commit [`36eee09`](https://github.com/Dieg0Santos1/Dadtv_pilot/commit/36eee09) en `main`. El paquete para copiar a la VM se genera con [`scripts/build-proy-package.py`](scripts/build-proy-package.py) y queda en `D:\CODE\dadtvplay-proy-dashboard.zip` en este equipo; no contiene `.env` ni la base de datos.
 
-**Panel con bot pausado:** [`docs/DASHBOARD_ONLY.md`](docs/DASHBOARD_ONLY.md) describe el servicio independiente de solo lectura. Ocupa el puerto 8000 mientras `DadTvBot` permanece detenido; la URL histórica de ngrok puede servir el panel desde cualquier dispositivo sin procesar mensajes. El paquete se genera con [`scripts/build-dashboard-only-package.py`](scripts/build-dashboard-only-package.py). Esta modalidad permite consultar métricas existentes, pero no demuestra inferencia nueva por WhatsApp.
+**Panel con bot pausado:** [`docs/DASHBOARD_ONLY.md`](docs/DASHBOARD_ONLY.md) describe el servicio independiente. Ocupa el puerto 8000 mientras `DadTvBot` permanece detenido; la URL histórica de ngrok puede servir el panel desde cualquier dispositivo sin procesar mensajes. El paquete se genera con [`scripts/build-dashboard-only-package.py`](scripts/build-dashboard-only-package.py). La vista de historial clasifica mensajes antiguos de forma retrospectiva y los distingue de predicciones nuevas; las compras y renovaciones se consultan en Supabase sin mutaciones. Esta modalidad permite consultar métricas, pero no demuestra inferencia nueva por WhatsApp.
 
 ## Arquitectura y nivel de demo
 
@@ -37,7 +37,7 @@ El backend utiliza el modelo exportado en el servidor. La entrada del mensaje qu
 | Siete criterios de coherencia | Recalculados; varios no cumplen o no son verificables | `coherence_seven_criteria` en reporte JSON; la mejora no es calificable aún según consigna |
 | ≥30 mensajes reales autorizados y prueba externa intacta | **Pendiente**; 0 acreditados en este trabajo | [`docs/REAL_DATA_PROTOCOL.md`](docs/REAL_DATA_PROTOCOL.md) |
 | Dashboard y flujo en URL pública de esta versión | **Pendiente de despliegue y prueba en VM** | `scripts/deploy-proy-dashboard.ps1`; plan de demo abajo |
-| Probabilidad de renovación | **No implementada**: no existe conjunto de renovaciones/no renovaciones etiquetado | No mostrar una probabilidad inventada. Puede informarse vencimiento y compras reales desde Supabase. |
+| Probabilidad de renovación | **No implementada**: no existe conjunto de renovaciones/no renovaciones etiquetado | El panel independiente muestra la fracción histórica de ventas pagadas que alguna vez registraron una renovación. Es descriptiva, no una probabilidad predictiva ni individual. Véase `docs/DASHBOARD_ONLY.md`. |
 | Ofertas guiadas por popularidad | **No implementadas**: la popularidad es descriptiva y puede sesgar recomendaciones | Primero validar stock, pertinencia y consentimiento comercial; medir conversión real. |
 | Validación empresarial, indicador APF1 antes/después, costos en soles y normativa implementada | **Pendientes de evidencia de DadTvPlay** | No estimar cifras sin mediciones ni afirmar cumplimiento legal. |
 
@@ -50,7 +50,7 @@ El backend utiliza el modelo exportado en el servidor. La entrada del mensaje qu
 | Sin grilla ni CV de hiperparámetros | GridSearchCV 8 combinaciones, 3 pliegues estratificados solo sobre entrenamiento | `proy_search` en reporte JSON |
 | Falta umbral mínimo preregistrado | Se mantienen umbrales operativos configurables; no se afirma un umbral de calidad preregistrado retroactivamente | `Settings.intent_confidence_threshold`, `.intent_margin_threshold`; evaluación futura pendiente |
 | Contrato de inferencia solo lógico | Endpoint protegido y esquema de entrada/salida | `POST /admin/model/predict`, pruebas 401/422/200 |
-| 119 pruebas reportadas vs 101 recolectadas por el revisor | Instaladas dependencias de `requirements-dev.txt`; suite actual completa | 144 aprobadas en este entorno Windows; la cifra histórica 119 corresponde a otra versión/entorno y no se usa como resultado actual |
+| 119 pruebas reportadas vs 101 recolectadas por el revisor | Instaladas dependencias de `requirements-dev.txt`; suite actual completa | 146 aprobadas en este entorno Windows al agregar el panel independiente; la cifra histórica 119 corresponde a otra versión/entorno y no se usa como resultado actual |
 | Riesgo de privacidad en SQLite/logs operativos | Panel oculta texto/teléfonos de predicción y usa Bearer; documentos distinguen lo pendiente | Es necesario definir retención, accesos, aviso y autorización antes de declarar cumplimiento |
 | Dos integrantes vs requisito 3–4 | Sin cambio técnico posible | Regularización académica a cargo del grupo |
 
@@ -68,7 +68,7 @@ El candidato **no mejora**; se conserva el artefacto APF3, SHA-256 `e160a5adc3df
 
 ## Base de datos, privacidad y costos
 
-SQLite operativo: `inbox` guarda proveedor, teléfono, texto y estado de cola; `outbox` respuestas; `sessions` pausa y cotización; `history` conversación; `model_events` clase, confianza, margen, ruta, estado, versión, hora, huella de entrada y conversación; `model_event_products` plataformas mencionadas. Supabase conserva catálogo, clientes, billetera y operaciones comerciales; el panel nuevo no las copia ni calcula ventas. La normalización de productos usa nombres presentes en el catálogo real, no una séptima clase del modelo.
+SQLite operativo: `inbox` guarda proveedor, teléfono, texto y estado de cola; `outbox` respuestas; `sessions` pausa y cotización; `history` conversación; `model_events` clase, confianza, margen, ruta, estado, versión, hora, huella de entrada y conversación; `model_event_products` plataformas mencionadas. Supabase conserva catálogo, clientes, billetera y operaciones comerciales. El panel independiente de solo lectura agrega ventas confirmadas y renovaciones directamente desde `pagos_ventas`, `ventas`, `cuentas_servicios` y `servicios`, sin copiarlas a SQLite. La normalización de productos usa nombres presentes en el catálogo real, no una séptima clase del modelo.
 
 El panel requiere token administrativo y no muestra texto o teléfono de las predicciones. El SQLite original sigue almacenando mensajes personales; no se verificaron política de retención, base de tratamiento, copias cifradas ni control de acceso al servidor. No afirmar cumplimiento normativo. Python, FastAPI y SQLite no tienen costo de licencia conocido; el costo de VM, ngrok, WaSender, OpenAI y mantenimiento en soles **no fue medido** aquí. DadTvPlay debe facilitar facturación, uso y horas para el análisis económico final.
 

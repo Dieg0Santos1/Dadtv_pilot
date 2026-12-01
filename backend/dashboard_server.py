@@ -1,19 +1,25 @@
 """Read-only public dashboard while DadTvBot remains stopped.
 
 The existing ngrok endpoint forwards to localhost:8000. This application may
-occupy that port instead of the WhatsApp bot. It never starts a worker, loads
-OpenAI/Supabase credentials, sends messages, or accepts commerce operations.
+occupy that port instead of the WhatsApp bot. It never starts a worker, sends
+messages, or accepts commerce operations. It reads store data for aggregates.
 """
 
+import hashlib
 import hmac
 import sqlite3
+import time
 from contextlib import contextmanager
 from pathlib import Path
+from threading import Lock
 
 from dotenv import dotenv_values
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 
+from bot.commerce_analytics import commerce_summary
+from bot.historical_analytics import historical_summary
+from bot.intent_model import IntentModel
 from bot.repository import Repository
 
 
@@ -58,7 +64,7 @@ class ReadOnlyRepository(Repository):
         return super().recent_model_events(limit) if self.has_table("model_events") else []
 
 
-def create_app(env_path=None):
+def create_app(env_path=None, commerce_provider=None):
     env_file = Path(env_path) if env_path else Path(__file__).with_name(".env")
     config = dotenv_values(env_file)
     admin_token = (config.get("ADMIN_API_TOKEN") or "").strip()
@@ -77,17 +83,71 @@ def create_app(env_path=None):
     if not db_path.is_file():
         raise RuntimeError("No se encontro la base SQLite del bot.")
     repository = ReadOnlyRepository(db_path, f"{tenant}:{provider}:{provider_account}")
+    model_path = (config.get("BOT_INTENT_MODEL_PATH") or "").strip()
+    if model_path and not Path(model_path).is_absolute():
+        model_path = str(env_file.parent / model_path)
+    model = IntentModel.load(model_path) if model_path else IntentModel.load()
+    confidence = float(config.get("BOT_INTENT_CONFIDENCE_THRESHOLD") or "0.45")
+    margin = float(config.get("BOT_INTENT_MARGIN_THRESHOLD") or "0.15")
+    if commerce_provider is None and all((config.get("SUPABASE_URL"), config.get("SUPABASE_SERVICE_ROLE_KEY"))):
+        def commerce_provider(days):
+            from supabase import create_client
+
+            client = create_client(config["SUPABASE_URL"], config["SUPABASE_SERVICE_ROLE_KEY"])
+            return commerce_summary(client, tenant, days)
+    cache = {}
+    cache_lock = Lock()
+    history_cache = {}
+    history_lock = Lock()
+
+    def cached_commerce(days):
+        if commerce_provider is None:
+            raise HTTPException(503, "No hay conexion de consulta comercial configurada.")
+        with cache_lock:
+            cached = cache.get(days)
+            if cached and time.monotonic() - cached[0] < 300:
+                return cached[1]
+            result = commerce_provider(days)
+            cache[days] = (time.monotonic(), result)
+            return result
     app = FastAPI(
         title="DadTvPlay analytics only", docs_url=None, redoc_url=None,
         openapi_url=None,
     )
     app.state.repository = repository
 
+    def valid_cookie(value):
+        try:
+            expiry, signature = value.split(".", 1)
+            if int(expiry) < int(time.time()) or int(expiry) > int(time.time()) + 604800:
+                return False
+            expected = hmac.new(admin_token.encode(), expiry.encode(), hashlib.sha256).hexdigest()
+            return hmac.compare_digest(signature, expected)
+        except (ValueError, AttributeError):
+            return False
+
     def admin(request: Request):
         header = request.headers.get("Authorization", "")
         submitted = header[7:] if header.startswith("Bearer ") else ""
-        if not submitted or not hmac.compare_digest(submitted, admin_token):
+        bearer = bool(submitted and hmac.compare_digest(submitted, admin_token))
+        cookie = valid_cookie(request.cookies.get("dadtv_dashboard", ""))
+        if not bearer and not cookie:
             raise HTTPException(401, "Se requiere el token administrativo")
+
+    @app.post("/admin/dashboard/login", dependencies=[Depends(admin)])
+    def login(response: Response):
+        expiry = str(int(time.time()) + 604800)
+        signature = hmac.new(admin_token.encode(), expiry.encode(), hashlib.sha256).hexdigest()
+        response.set_cookie(
+            "dadtv_dashboard", f"{expiry}.{signature}", max_age=604800,
+            httponly=True, secure=True, samesite="strict", path="/admin",
+        )
+        return {"ok": True, "expires_in_days": 7}
+
+    @app.post("/admin/dashboard/logout")
+    def logout(response: Response):
+        response.delete_cookie("dadtv_dashboard", path="/admin", secure=True, httponly=True, samesite="strict")
+        return {"ok": True}
 
     @app.get("/health")
     def health():
@@ -106,6 +166,35 @@ def create_app(env_path=None):
     @app.get("/admin/analytics/recent", dependencies=[Depends(admin)])
     def recent():
         return repository.recent_model_events()
+
+    @app.get("/admin/analytics/commerce", dependencies=[Depends(admin)])
+    def commerce(days: int = 90):
+        if days not in {1, 7, 30, 90}:
+            raise HTTPException(422, "El periodo debe ser 1, 7, 30 o 90 dias.")
+        try:
+            result = dict(cached_commerce(days))
+            result.pop("service_names", None)
+            return result
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(503, "No se pudieron consultar las ventas en este momento.") from None
+
+    @app.get("/admin/analytics/history", dependencies=[Depends(admin)])
+    def history(days: int = 90):
+        if days not in {1, 7, 30, 90}:
+            raise HTTPException(422, "El periodo debe ser 1, 7, 30 o 90 dias.")
+        with history_lock:
+            cached = history_cache.get(days)
+            if cached and time.monotonic() - cached[0] < 300:
+                return cached[1]
+            try:
+                names = cached_commerce(days).get("service_names", ()) if commerce_provider else ()
+            except Exception:
+                names = ()
+            result = historical_summary(repository, model, days, names, confidence, margin)
+            history_cache[days] = (time.monotonic(), result)
+            return result
 
     dashboard_dir = Path(__file__).with_name("dashboard")
 

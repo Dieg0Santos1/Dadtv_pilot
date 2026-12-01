@@ -8,7 +8,12 @@ $nssm = 'C:\nssm-2.24\win64\nssm.exe'
 $python = Join-Path $botRoot '.venv\Scripts\python.exe'
 $files = @(
     'backend\dashboard_server.py',
+    'backend\bot\analytics.py',
+    'backend\bot\commerce_analytics.py',
+    'backend\bot\historical_analytics.py',
+    'backend\bot\intent_model.py',
     'backend\bot\repository.py',
+    'backend\bot\model\intent_apf3.json',
     'backend\dashboard\index.html',
     'backend\dashboard\dashboard.css',
     'backend\dashboard\dashboard.js'
@@ -104,5 +109,8 @@ try {
     }
     $restore = switch ($oldMode) { 'Auto' { 'Automatic' } 'Disabled' { 'Disabled' } default { 'Manual' } }
     Set-Service -Name $botService -StartupType $restore -ErrorAction SilentlyContinue
+    if ($priorDashboard -and $priorDashboard.Status -eq 'Running') {
+        Start-Service -Name $dashboardService -ErrorAction SilentlyContinue
+    }
     throw
 }

@@ -17,46 +17,79 @@ function row(target, name, value, href) {
   target.append(item);
 }
 
-function empty(target, text) {
-  const p = document.createElement('p');
-  p.className = 'empty';
-  p.textContent = text;
-  target.append(p);
+function empty(target, message) {
+  const item = document.createElement('p');
+  item.className = 'empty';
+  item.textContent = message;
+  target.append(item);
+}
+
+function ranked(target, entries, field, unit, noData) {
+  target.replaceChildren();
+  if (!entries.length) { empty(target, noData); return; }
+  entries.forEach((entry, index) => {
+    const tag = entries.length === 1 ? 'Única' : index === 0 ? 'Más' : index === entries.length - 1 ? 'Menos' : '';
+    row(target, `${tag ? tag + ': ' : ''}${entry.name}`, `${entry[field]} ${unit}`);
+  });
 }
 
 async function get(path) {
-  const response = await fetch(path, {
-    headers: { Authorization: `Bearer ${token}`, 'ngrok-skip-browser-warning': 'true' },
-    cache: 'no-store',
-  });
-  if (response.status === 401) throw new Error('Token incorrecto o vencido.');
+  const headers = { 'ngrok-skip-browser-warning': 'true' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(path, { headers, credentials: 'same-origin', cache: 'no-store' });
+  if (response.status === 401) throw new Error('Token incorrecto o sesión vencida.');
   if (!response.ok) throw new Error(`No se pudieron cargar los datos (HTTP ${response.status}).`);
   return response.json();
 }
 
+async function loginIfNeeded() {
+  const entered = $('token').value.trim();
+  if (!entered) return;
+  const response = await fetch('/admin/dashboard/login', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { Authorization: `Bearer ${entered}`, 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (response.status === 404) { token = entered; return; }
+  if (!response.ok) throw new Error('Token incorrecto.');
+  $('token').value = '';
+  token = '';
+  $('logout').hidden = false;
+}
+
 async function load() {
-  token = $('token').value.trim();
   $('error').hidden = true;
-  if (!token) { $('error').textContent = 'Ingresa el token administrativo.'; $('error').hidden = false; return; }
   $('load').disabled = true;
   try {
+    await loginIfNeeded();
     const days = $('days').value;
     const [summary, paused, recent] = await Promise.all([
       get(`/admin/analytics?days=${days}`), get('/admin/analytics/handovers'),
       get('/admin/analytics/recent'),
     ]);
-    $('consultas').textContent = summary.intent_conversations.consulta ?? 0;
-    $('pedidos').textContent = summary.intent_conversations.pedido ?? 0;
-    $('reclamos').textContent = summary.intent_conversations.reclamo ?? 0;
-    $('fallos').textContent = summary.model_failures;
-    for (const id of ['products', 'intents', 'paused', 'recent']) $(id).replaceChildren();
-    for (const product of summary.product_interest_conversations) {
-      row($('products'), product.name, product.conversations);
-    }
-    if (!summary.product_interest_conversations.length) empty($('products'), 'Aún no hay consultas sobre productos identificados en este período.');
+    const [historicalResult, commerceResult] = await Promise.allSettled([
+      get(`/admin/analytics/history?days=${days}`),
+      get(`/admin/analytics/commerce?days=${days}`),
+    ]);
+    const historical = historicalResult.status === 'fulfilled' ? historicalResult.value : null;
+    const commerce = commerceResult.status === 'fulfilled' ? commerceResult.value : null;
+    const selectedHistory = $('source').value === 'history' && historical;
+    const active = selectedHistory ? historical : summary;
+    $('source-note').textContent = selectedHistory
+      ? `Histórico inferido: ${historical.warning}`
+      : $('source').value === 'history'
+        ? 'El histórico inferido no está disponible; se muestran solo predicciones nuevas del bot.'
+        : 'Predicciones nuevas registradas por el bot PROY. No incluyen mensajes anteriores a su activación.';
+    $('consultas').textContent = active.intent_conversations.consulta ?? 0;
+    $('pedidos').textContent = active.intent_conversations.pedido ?? 0;
+    $('reclamos').textContent = active.intent_conversations.reclamo ?? 0;
+    $('fallos').textContent = active.model_failures;
+    ranked($('products'), active.product_interest_conversations, 'conversations', 'conversación(es)',
+      'No hay plataformas identificadas en este período.');
+    $('intents').replaceChildren();
     for (const [key, label] of Object.entries(labels)) {
-      row($('intents'), label, summary.intent_conversations[key] ?? 0);
+      row($('intents'), label, active.intent_conversations[key] ?? 0);
     }
+    $('paused').replaceChildren();
     for (const chat of paused) {
       const phone = String(chat.phone || '');
       if (/^[1-9]\d{7,14}$/.test(phone)) {
@@ -64,15 +97,32 @@ async function load() {
       }
     }
     if (!paused.length) empty($('paused'), 'No hay chats pausados por atención humana.');
+    $('recent').replaceChildren();
     for (const event of recent) {
       const when = new Date(event.occurred_at * 1000).toLocaleString('es-PE');
       const label = labels[event.intent] || 'Sin clasificación';
       const score = event.confidence == null ? 'sin confianza' : `${Math.round(event.confidence * 100)} %`;
       row($('recent'), `${when} · ${label} · ${event.route} · ${score}`, event.status);
     }
-    if (!recent.length) empty($('recent'), 'Aún no hay predicciones registradas.');
-    $('foot').textContent = `${summary.messages_classified} mensajes procesados en ${days} día(s); ${summary.conversations} conversaciones; ${summary.clarifications} solicitudes de aclaración. ${summary.counting_rule}`;
+    if (!recent.length) empty($('recent'), 'Aún no hay predicciones nuevas registradas.');
+    if (commerce) {
+      $('ventas').textContent = commerce.confirmed_sales;
+      $('renovaciones').textContent = commerce.recorded_renewals;
+      $('tasa').textContent = commerce.observed_renewal.percent == null
+        ? 'Sin datos' : `${commerce.observed_renewal.percent} %`;
+      $('sin-plataforma').textContent = commerce.unmapped_sales;
+      $('renewal-note').textContent = commerce.observed_renewal.label;
+      ranked($('sales-products'), commerce.platform_sales, 'confirmed_sales', 'venta(s)',
+        'No hay compras con plataforma identificable en este período.');
+    } else {
+      for (const id of ['ventas', 'renovaciones', 'tasa', 'sin-plataforma']) $(id).textContent = '—';
+      $('sales-products').replaceChildren();
+      empty($('sales-products'), 'No se pudieron consultar las ventas de Supabase.');
+    }
+    $('foot').textContent = `${active.messages_classified} mensajes en ${days} día(s); `
+      + `${active.conversations} conversaciones; ${active.clarifications} aclaraciones. ${active.counting_rule}`;
     $('results').hidden = false;
+    $('logout').hidden = false;
   } catch (error) {
     $('error').textContent = error.message || 'No se pudo consultar el panel.';
     $('error').hidden = false;
@@ -80,6 +130,17 @@ async function load() {
   } finally { $('load').disabled = false; }
 }
 
+async function logout() {
+  await fetch('/admin/dashboard/logout', { method: 'POST', credentials: 'same-origin' });
+  token = '';
+  $('token').value = '';
+  $('logout').hidden = true;
+  $('results').hidden = true;
+}
+
 $('load').addEventListener('click', load);
-$('days').addEventListener('change', () => { if (token) load(); });
+$('logout').addEventListener('click', logout);
+$('days').addEventListener('change', load);
+$('source').addEventListener('change', load);
 $('token').addEventListener('keydown', (event) => { if (event.key === 'Enter') load(); });
+load();
