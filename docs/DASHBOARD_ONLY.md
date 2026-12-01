@@ -6,7 +6,7 @@ El servidor responde a `POST /webhook/wasender` con `{"ok":true,"ignored":true,"
 
 ## VM Windows
 
-El paquete `dadtvplay-dashboard-only.zip` coloca el servicio NSSM `DadTvDashboard` en `127.0.0.1:8000` y deja `DadTvBot` detenido. Ambos no pueden ocupar el puerto a la vez. El script deja `DadTvBot` en inicio manual y `DadTvDashboard` en inicio automático para evitar conflictos tras reiniciar Windows. Conserva `.env` y la base de datos, y respalda los archivos que sustituye.
+El paquete `dadtvplay-dashboard-only-v2.zip` coloca el servicio NSSM `DadTvDashboard` en `127.0.0.1:8000` y deja `DadTvBot` detenido. Ambos no pueden ocupar el puerto a la vez. El script deja `DadTvBot` en inicio manual y `DadTvDashboard` en inicio automático para evitar conflictos tras reiniciar Windows. Conserva `.env` y la base de datos, y respalda los archivos que sustituye. V2 corrige el paso de verificación de PowerShell a Python que falló en la primera instalación.
 
 Si el túnel ngrok existente sigue encaminando `https://size-crinkly-banana.ngrok-free.dev` a `127.0.0.1:8000`, el panel estará en `https://size-crinkly-banana.ngrok-free.dev/admin/dashboard` desde cualquier dispositivo. La ruta `/health` debe indicar `mode=dashboard_only` y `bot_active=false`. La URL solo funcionará mientras el túnel esté activo; el despliegue de ngrok como servicio no forma parte de este paquete.
 

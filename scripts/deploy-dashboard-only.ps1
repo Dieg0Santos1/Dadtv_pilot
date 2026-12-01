@@ -53,7 +53,7 @@ try {
     }
     Push-Location $backend
     try {
-        & $python -c 'from dashboard_server import create_app; create_app(); print("Panel solo lectura configurado")'
+        & $python -c 'from dashboard_server import create_app; create_app()'
         if ($LASTEXITCODE -ne 0) { throw 'La configuracion del panel no paso la verificacion.' }
     } finally { Pop-Location }
 
