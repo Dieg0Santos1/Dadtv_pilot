@@ -4,6 +4,8 @@ El corpus versionado `backend/data/training_data.csv` tiene 180 filas `text,labe
 
 Antes de extraer contenido, `scripts/audit-message-source.py` permite contar en la VM los textos entrantes de `inbox` y los contactos distintos, excluyendo los números de prueba que figuran en `BOT_ALLOWED_PHONES`. Es una lectura de SQLite que no imprime teléfonos ni mensajes. El conteo **no** demuestra que cada fila sea un cliente real ni que exista autorización para publicarla. En la copia local del 2 de diciembre de 2026 aparecieron 15 textos de un único contacto de prueba y cero después de excluirlo; la VM puede tener un volumen diferente y debe comprobarse allí.
 
+El dueño ejecutó el auditor en la VM el 2 de diciembre y reportó **611 textos entrantes de 10 contactos**, de los cuales **50 textos de 9 contactos** quedan tras excluir los teléfonos de prueba configurados. Son **candidatos**, no 50 registros reales acreditados: falta revisar qué contactos son clientes, autorización, anonimización y etiqueta por dos revisores. Conservar la salida del auditor como evidencia de conteo, sin exportar la base SQLite.
+
 ## Captura autorizada y archivo privado
 
 1. DadTvPlay confirma por escrito qué conversaciones pueden usarse y si la autorización permite compartir un CSV anonimizado en el Aula Virtual o en un repositorio público. Son permisos distintos.

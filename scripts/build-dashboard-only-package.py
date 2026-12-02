@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT.parent / "dadtvplay-dashboard-only-v6.zip"
+OUTPUT = ROOT.parent / "dadtvplay-dashboard-only-v7.zip"
 FILES = (
     "backend/main.py",
     "backend/dashboard_server.py",
@@ -21,6 +21,8 @@ FILES = (
     "scripts/deploy-dashboard-only.ps1",
     "scripts/switch-to-live-demo.ps1",
     "scripts/switch-to-paused-dashboard.ps1",
+    "scripts/activate-single-contact-demo.ps1",
+    "scripts/restore-single-contact-env.ps1",
     "scripts/capture-live-evidence.py",
     "scripts/audit-message-source.py",
 )

@@ -23,6 +23,8 @@ FILES = (
     "scripts/deploy-proy-dashboard.ps1",
     "scripts/switch-to-live-demo.ps1",
     "scripts/switch-to-paused-dashboard.ps1",
+    "scripts/activate-single-contact-demo.ps1",
+    "scripts/restore-single-contact-env.ps1",
     "scripts/capture-live-evidence.py",
     "scripts/audit-message-source.py",
 )

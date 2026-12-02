@@ -6,7 +6,7 @@ El servidor responde a `POST /webhook/wasender` con `{"ok":true,"ignored":true,"
 
 ## VM Windows
 
-El paquete opcional `dadtvplay-dashboard-only-v6.zip` actualiza el servicio NSSM `DadTvDashboard` en `127.0.0.1:8000` y deja `DadTvBot` detenido. Ambos no pueden ocupar el puerto a la vez. El script deja `DadTvBot` en inicio manual y `DadTvDashboard` en inicio automático para evitar conflictos tras reiniciar Windows. Conserva `.env` y la base de datos, y respalda los archivos que sustituye. V6 añade las mismas rutas de métricas y sesión al `main.py` del bot para que la demo pueda mostrar mensajes nuevos y ventas en el mismo panel cuando se autorice su activación. El formulario de acceso desaparece al entrar y vuelve si la sesión caduca o se cierra.
+El paquete opcional `dadtvplay-dashboard-only-v7.zip` actualiza el servicio NSSM `DadTvDashboard` en `127.0.0.1:8000` y deja `DadTvBot` detenido. Ambos no pueden ocupar el puerto a la vez. El script deja `DadTvBot` en inicio manual y `DadTvDashboard` en inicio automático para evitar conflictos tras reiniciar Windows. Conserva `.env` y la base de datos, y respalda los archivos que sustituye. V7 añade las mismas rutas de métricas y sesión al `main.py` del bot y los scripts de prueba con un solo contacto. El formulario de acceso desaparece al entrar y vuelve si la sesión caduca o se cierra.
 
 ### Actualizar desde Git en la VM, sin transferir paquetes
 
@@ -41,6 +41,8 @@ Al ingresar el token una vez, el servidor entrega una cookie firmada `HttpOnly`,
 Para reanudar WhatsApp, primero se detiene `DadTvDashboard` y se cambia su inicio a manual; luego se inicia `DadTvBot` y se verifica que `/health` reporte `mode=live`. Este cambio debe hacerse solo cuando el dueño pida reactivar el bot. Si el túnel conserva el mismo destino local, la URL del webhook no cambia. El script de despliegue **no** realiza ese cambio.
 
 Tras autorización expresa para la demo, ejecutar `scripts/switch-to-live-demo.ps1` como administrador en la VM. Si el bot no arranca en modo `live`, el script intenta restaurar el panel. Para volver a la pausa global, ejecutar `scripts/switch-to-paused-dashboard.ps1`; si el panel falla, el bot queda detenido. Ninguno de los dos scripts compra, recarga ni envía mensajes por sí mismo. Con el bot activo, el dashboard selecciona por defecto «Predicciones del bot PROY».
+
+Para una prueba con **un solo contacto**, usar `scripts/activate-single-contact-demo.ps1` en lugar de `switch-to-live-demo.ps1`. El script pregunta el número en la consola, crea un respaldo de `.env`, restringe `BOT_ALLOWED_PHONES` a ese contacto y desactiva temporalmente compras, renovaciones y recargas por WhatsApp. Valida la configuración y el estado antes de anunciar éxito. Al terminar, ejecutar `switch-to-paused-dashboard.ps1`; con el bot detenido se puede restaurar el respaldo mediante `restore-single-contact-env.ps1 -BackupPath <ruta-del-respaldo>`. No copiar el respaldo ni `.env` al repositorio.
 
 Para guardar evidencia sin teléfonos ni texto, ejecutar `scripts/capture-live-evidence.py` antes y después de un mensaje de prueba, usando el Python de `C:\DadTvPlay-Pilot\.venv`. Guarda archivos en `C:\DadTvEvidence` con hora UTC, estado, hash del modelo, métricas y las últimas predicciones. El dueño debe revisar los archivos y anonimizar las capturas de WhatsApp antes de compartirlos.
 
