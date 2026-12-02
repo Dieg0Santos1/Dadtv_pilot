@@ -2,6 +2,8 @@
 
 El corpus versionado `backend/data/training_data.csv` tiene 180 filas `text,label` y **no conserva origen por fila**. No se puede atribuir ninguna de sus filas a clientes reales, aunque algunas puedan proceder de conversaciones. No se lo etiqueta retrospectivamente como `real` ni `simulado` por suposición.
 
+Antes de extraer contenido, `scripts/audit-message-source.py` permite contar en la VM los textos entrantes de `inbox` y los contactos distintos, excluyendo los números de prueba que figuran en `BOT_ALLOWED_PHONES`. Es una lectura de SQLite que no imprime teléfonos ni mensajes. El conteo **no** demuestra que cada fila sea un cliente real ni que exista autorización para publicarla. En la copia local del 2 de diciembre de 2026 aparecieron 15 textos de un único contacto de prueba y cero después de excluirlo; la VM puede tener un volumen diferente y debe comprobarse allí.
+
 ## Captura autorizada y archivo privado
 
 1. DadTvPlay confirma por escrito qué conversaciones pueden usarse y si la autorización permite compartir un CSV anonimizado en el Aula Virtual o en un repositorio público. Son permisos distintos.

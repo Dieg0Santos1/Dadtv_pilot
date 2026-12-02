@@ -8,7 +8,10 @@ OUTPUT = ROOT.parent / "dadtvplay-proy-dashboard.zip"
 FILES = (
     "backend/main.py",
     "backend/bot/analytics.py",
+    "backend/bot/commerce_analytics.py",
+    "backend/bot/dashboard_session.py",
     "backend/bot/engine.py",
+    "backend/bot/historical_analytics.py",
     "backend/bot/intent_model.py",
     "backend/bot/repository.py",
     "backend/bot/service.py",
@@ -18,6 +21,10 @@ FILES = (
     "backend/dashboard/dashboard.css",
     "backend/dashboard/dashboard.js",
     "scripts/deploy-proy-dashboard.ps1",
+    "scripts/switch-to-live-demo.ps1",
+    "scripts/switch-to-paused-dashboard.ps1",
+    "scripts/capture-live-evidence.py",
+    "scripts/audit-message-source.py",
 )
 
 with ZipFile(OUTPUT, "w", ZIP_DEFLATED) as archive:

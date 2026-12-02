@@ -4,11 +4,13 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT.parent / "dadtvplay-dashboard-only-v5.zip"
+OUTPUT = ROOT.parent / "dadtvplay-dashboard-only-v6.zip"
 FILES = (
+    "backend/main.py",
     "backend/dashboard_server.py",
     "backend/bot/analytics.py",
     "backend/bot/commerce_analytics.py",
+    "backend/bot/dashboard_session.py",
     "backend/bot/historical_analytics.py",
     "backend/bot/intent_model.py",
     "backend/bot/repository.py",
@@ -17,6 +19,10 @@ FILES = (
     "backend/dashboard/dashboard.css",
     "backend/dashboard/dashboard.js",
     "scripts/deploy-dashboard-only.ps1",
+    "scripts/switch-to-live-demo.ps1",
+    "scripts/switch-to-paused-dashboard.ps1",
+    "scripts/capture-live-evidence.py",
+    "scripts/audit-message-source.py",
 )
 
 with ZipFile(OUTPUT, "w", ZIP_DEFLATED) as archive:

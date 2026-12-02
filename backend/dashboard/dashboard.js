@@ -178,4 +178,21 @@ $('logout').addEventListener('click', logout);
 $('days').addEventListener('change', load);
 $('source').addEventListener('change', load);
 $('token').addEventListener('keydown', (event) => { if (event.key === 'Enter') load(); });
-load();
+async function initialize() {
+  try {
+    const response = await fetch('/health', {
+      headers: { 'ngrok-skip-browser-warning': 'true' }, cache: 'no-store',
+    });
+    if (response.ok) {
+      const health = await response.json();
+      if (health.mode === 'live') {
+        $('source').value = 'live';
+        $('mode-note').textContent = 'Bot activo: las predicciones nuevas aparecen en este panel.';
+      } else if (health.mode === 'dashboard_only') {
+        $('mode-note').textContent = 'Bot detenido: se muestran datos históricos, sin procesar mensajes nuevos.';
+      }
+    }
+  } catch (_) { /* El panel de datos mostrará el error de conexión. */ }
+  await load();
+}
+initialize();

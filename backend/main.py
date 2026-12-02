@@ -5,22 +5,26 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock
 from typing import Literal
 from uuid import uuid4
 
 from bot.assistant import OpenAIAssistant, RuleAssistant
 from bot.catalog import DemoCatalog, StoreCatalog
 from bot.commerce import DemoCommerce, StoreCommerce
+from bot.commerce_analytics import commerce_summary
+from bot.dashboard_session import DashboardSession
 from bot.domain import BusinessError, phone_number
 from bot.engine import Engine
 from bot.intent_model import INTENTS, IntentModel, IntentPrediction
+from bot.historical_analytics import historical_summary
 from bot.repository import Repository
 from bot.service import BotService
 from bot.settings import Settings
 from bot.transport import Wamundo, contact_allowed, incoming_webhook, valid_secret
 from bot.wasender import WaSender, outgoing_control
 from bot.wasender import incoming_webhook as incoming_wasender_webhook
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -98,8 +102,13 @@ class PredictResponse(BaseModel):
     action: Literal["read_only"]
 
 
-def create_app(settings=None, service=None):
+def create_app(settings=None, service=None, commerce_provider=None):
     settings = settings or Settings.from_env()
+    dashboard_session = DashboardSession(settings.admin_token)
+    commerce_cache = {}
+    commerce_lock = Lock()
+    history_cache = {}
+    history_lock = Lock()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -144,6 +153,25 @@ def create_app(settings=None, service=None):
         if not valid_secret(token, settings.admin_token):
             raise HTTPException(401, "Se requiere el token administrativo")
 
+    def dashboard_admin(request: Request):
+        if not dashboard_session.authorized(request):
+            raise HTTPException(401, "Se requiere el token administrativo")
+
+    def cached_commerce(days):
+        with commerce_lock:
+            cached = commerce_cache.get(days)
+            if cached and time.monotonic() - cached[0] < 300:
+                return cached[1]
+            if commerce_provider is not None:
+                result = commerce_provider(days)
+            else:
+                catalog = app.state.bot.engine.catalog
+                if not isinstance(catalog, StoreCatalog):
+                    raise HTTPException(503, "No hay datos comerciales en modo demo.")
+                result = commerce_summary(catalog.client, settings.tenant_id, days)
+            commerce_cache[days] = (time.monotonic(), result)
+            return result
+
     @app.get("/health")
     def health():
         return {"ok": True, "mode": settings.mode}
@@ -166,19 +194,58 @@ def create_app(settings=None, service=None):
             "wasender_webhook": app.state.webhook_diagnostics if settings.provider == "wasender" else None,
         }
 
-    @app.get("/admin/analytics", dependencies=[Depends(admin)])
+    @app.get("/admin/analytics", dependencies=[Depends(dashboard_admin)])
     async def analytics(request: Request, days: int = 7):
         if days not in {1, 7, 30, 90}:
             raise HTTPException(422, "El periodo debe ser 1, 7, 30 o 90 dias.")
         return await asyncio.to_thread(request.app.state.bot.repository.dashboard_summary, days)
 
-    @app.get("/admin/analytics/handovers", dependencies=[Depends(admin)])
+    @app.get("/admin/analytics/handovers", dependencies=[Depends(dashboard_admin)])
     async def analytics_handovers(request: Request):
         return await asyncio.to_thread(request.app.state.bot.repository.pending_handoffs)
 
-    @app.get("/admin/analytics/recent", dependencies=[Depends(admin)])
+    @app.get("/admin/analytics/recent", dependencies=[Depends(dashboard_admin)])
     async def analytics_recent(request: Request):
         return await asyncio.to_thread(request.app.state.bot.repository.recent_model_events)
+
+    @app.get("/admin/analytics/commerce", dependencies=[Depends(dashboard_admin)])
+    async def analytics_commerce(days: int = 90):
+        if days not in {1, 7, 30, 90}:
+            raise HTTPException(422, "El periodo debe ser 1, 7, 30 o 90 dias.")
+        try:
+            result = dict(await asyncio.to_thread(cached_commerce, days))
+            result.pop("service_names", None)
+            return result
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(503, "No se pudieron consultar las ventas en este momento.") from None
+
+    @app.get("/admin/analytics/history", dependencies=[Depends(dashboard_admin)])
+    async def analytics_history(request: Request, days: int = 90):
+        if days not in {1, 7, 30, 90}:
+            raise HTTPException(422, "El periodo debe ser 1, 7, 30 o 90 dias.")
+
+        def summary():
+            with history_lock:
+                cached = history_cache.get(days)
+                if cached and time.monotonic() - cached[0] < 300:
+                    return cached[1]
+                try:
+                    names = cached_commerce(days).get("service_names", ())
+                except Exception:
+                    names = ()
+                model = request.app.state.bot.engine.intent_model
+                if model is None:
+                    raise HTTPException(503, "El clasificador no esta disponible.")
+                result = historical_summary(
+                    request.app.state.bot.repository, model, days, names,
+                    settings.intent_confidence_threshold, settings.intent_margin_threshold,
+                )
+                history_cache[days] = (time.monotonic(), result)
+                return result
+
+        return await asyncio.to_thread(summary)
 
     @app.post("/admin/model/predict", dependencies=[Depends(admin)], response_model=PredictResponse)
     async def predict_intent(body: PredictRequest, request: Request):
@@ -213,6 +280,14 @@ def create_app(settings=None, service=None):
         }
 
     dashboard_dir = Path(__file__).resolve().parent / "dashboard"
+
+    @app.post("/admin/dashboard/login", dependencies=[Depends(admin)])
+    def dashboard_login(response: Response):
+        return dashboard_session.login(response)
+
+    @app.post("/admin/dashboard/logout")
+    def dashboard_logout(response: Response):
+        return dashboard_session.logout(response)
 
     @app.get("/admin/dashboard")
     def dashboard_page():

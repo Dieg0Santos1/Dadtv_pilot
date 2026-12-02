@@ -7,9 +7,11 @@ $dashboardService = 'DadTvDashboard'
 $nssm = 'C:\nssm-2.24\win64\nssm.exe'
 $python = Join-Path $botRoot '.venv\Scripts\python.exe'
 $files = @(
+    'backend\main.py',
     'backend\dashboard_server.py',
     'backend\bot\analytics.py',
     'backend\bot\commerce_analytics.py',
+    'backend\bot\dashboard_session.py',
     'backend\bot\historical_analytics.py',
     'backend\bot\intent_model.py',
     'backend\bot\repository.py',
@@ -58,7 +60,7 @@ try {
     }
     Push-Location $backend
     try {
-        & $python -c 'from dashboard_server import create_app; create_app()'
+        & $python -c 'import main; from dashboard_server import create_app; create_app()'
         if ($LASTEXITCODE -ne 0) { throw 'La configuracion del panel no paso la verificacion.' }
     } finally { Pop-Location }
 

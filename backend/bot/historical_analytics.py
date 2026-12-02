@@ -14,11 +14,16 @@ def historical_summary(repository, model, days, service_names=(), confidence=0.4
     now = time.time() if now is None else now
     since = now - days * 86400
     with repository.transaction() as db:
-        if not repository.has_table("inbox"):
+        tables = {
+            row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('inbox','model_events')"
+            )
+        }
+        if "inbox" not in tables:
             rows = []
         else:
             first_live = None
-            if repository.has_table("model_events"):
+            if "model_events" in tables:
                 first_live = db.execute(
                     "SELECT MIN(occurred_at) FROM model_events WHERE account=?",
                     (repository.account,),

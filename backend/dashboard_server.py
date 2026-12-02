@@ -5,8 +5,6 @@ occupy that port instead of the WhatsApp bot. It never starts a worker, sends
 messages, or accepts commerce operations. It reads store data for aggregates.
 """
 
-import hashlib
-import hmac
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -18,6 +16,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 
 from bot.commerce_analytics import commerce_summary
+from bot.dashboard_session import DashboardSession
 from bot.historical_analytics import historical_summary
 from bot.intent_model import IntentModel
 from bot.repository import Repository
@@ -83,6 +82,7 @@ def create_app(env_path=None, commerce_provider=None):
     if not db_path.is_file():
         raise RuntimeError("No se encontro la base SQLite del bot.")
     repository = ReadOnlyRepository(db_path, f"{tenant}:{provider}:{provider_account}")
+    session = DashboardSession(admin_token)
     model_path = (config.get("BOT_INTENT_MODEL_PATH") or "").strip()
     if model_path and not Path(model_path).is_absolute():
         model_path = str(env_file.parent / model_path)
@@ -116,38 +116,17 @@ def create_app(env_path=None, commerce_provider=None):
     )
     app.state.repository = repository
 
-    def valid_cookie(value):
-        try:
-            expiry, signature = value.split(".", 1)
-            if int(expiry) < int(time.time()) or int(expiry) > int(time.time()) + 604800:
-                return False
-            expected = hmac.new(admin_token.encode(), expiry.encode(), hashlib.sha256).hexdigest()
-            return hmac.compare_digest(signature, expected)
-        except (ValueError, AttributeError):
-            return False
-
     def admin(request: Request):
-        header = request.headers.get("Authorization", "")
-        submitted = header[7:] if header.startswith("Bearer ") else ""
-        bearer = bool(submitted and hmac.compare_digest(submitted, admin_token))
-        cookie = valid_cookie(request.cookies.get("dadtv_dashboard", ""))
-        if not bearer and not cookie:
+        if not session.authorized(request):
             raise HTTPException(401, "Se requiere el token administrativo")
 
     @app.post("/admin/dashboard/login", dependencies=[Depends(admin)])
     def login(response: Response):
-        expiry = str(int(time.time()) + 604800)
-        signature = hmac.new(admin_token.encode(), expiry.encode(), hashlib.sha256).hexdigest()
-        response.set_cookie(
-            "dadtv_dashboard", f"{expiry}.{signature}", max_age=604800,
-            httponly=True, secure=True, samesite="strict", path="/admin",
-        )
-        return {"ok": True, "expires_in_days": 7}
+        return session.login(response)
 
     @app.post("/admin/dashboard/logout")
     def logout(response: Response):
-        response.delete_cookie("dadtv_dashboard", path="/admin", secure=True, httponly=True, samesite="strict")
-        return {"ok": True}
+        return session.logout(response)
 
     @app.get("/health")
     def health():

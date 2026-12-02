@@ -76,6 +76,43 @@ def test_dashboard_endpoint_requires_admin_and_rejects_invalid_period(tmp_path):
         assert client.get("/admin/dashboard.js").status_code == 200
 
 
+def test_live_dashboard_can_read_commerce_and_history_with_cookie_without_mutation(tmp_path):
+    settings = Settings(database_path=str(tmp_path / "db"), admin_token="secret")
+    repo = Repository(settings.database_path)
+    repo.enqueue("old", "51911111111", "Quiero HBO")
+    batch = repo.claim_batch()
+    repo.complete(batch, "Opciones de HBO", {})
+    service = BotService(
+        settings, repo,
+        Engine(settings, DemoCatalog(), DemoCommerce(), RuleAssistant(), IntentModel.load()),
+        object(),
+    )
+
+    def commerce(days):
+        return {
+            "period_days": days, "confirmed_sales": 2, "recorded_renewals": 1,
+            "platform_sales": [{"key": "hbo-max", "name": "HBO Max", "confirmed_sales": 2}],
+            "service_names": ["Hbo max"],
+        }
+
+    with TestClient(create_app(settings, service, commerce), base_url="https://testserver") as client:
+        assert client.get("/admin/analytics/commerce").status_code == 401
+        assert client.post(
+            "/admin/dashboard/login", headers={"Authorization": "Bearer secret"}
+        ).status_code == 200
+        sales = client.get("/admin/analytics/commerce?days=90").json()
+        assert sales["confirmed_sales"] == 2
+        assert "service_names" not in sales
+        history = client.get("/admin/analytics/history?days=90").json()
+        assert history["product_interest_conversations"][0]["name"] == "HBO Max"
+        assert client.get("/admin/analytics").status_code == 200
+        assert client.post(
+            "/admin/conversations/pause", json={"phone": "51911111111", "paused": True}
+        ).status_code == 401
+        assert client.post("/admin/dashboard/logout").status_code == 200
+        assert client.get("/admin/analytics").status_code == 401
+
+
 def test_model_inference_contract_is_read_only_and_validated(tmp_path):
     settings = Settings(database_path=str(tmp_path / "db"), admin_token="secret")
     repo = Repository(settings.database_path)

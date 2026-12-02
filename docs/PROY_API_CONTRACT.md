@@ -1,6 +1,6 @@
 # Contrato de inferencia y analítica PROY
 
-Todas las rutas de datos requieren `Authorization: Bearer <ADMIN_API_TOKEN>` por HTTPS. El token se mantiene solo en la memoria de la pestaña del panel.
+Las rutas administrativas de control requieren `Authorization: Bearer <ADMIN_API_TOKEN>` por HTTPS. Las rutas **de lectura del dashboard** aceptan ese encabezado o una cookie firmada, `HttpOnly`, `Secure` y `SameSite=Strict` que caduca a los siete días. `POST /admin/dashboard/login` exige Bearer; `POST /admin/dashboard/logout` borra la cookie. La cookie no autoriza `POST /admin/conversations/pause` ni otros controles que alteran el bot. El token no se guarda en `localStorage`.
 
 ## Inferencia sin efectos comerciales
 
@@ -10,7 +10,7 @@ En el flujo de WhatsApp, el backend llama al mismo artefacto exportado antes de 
 
 ## Eventos y panel
 
-`GET /admin/analytics?days=1|7|30|90` devuelve conteos por intención y producto mencionado en conversaciones distintas. `GET /admin/analytics/recent` devuelve hasta 20 predicciones sin texto ni teléfono. `GET /admin/analytics/handovers` muestra chats derivados al asesor. El panel está en `/admin/dashboard`.
+`GET /admin/analytics?days=1|7|30|90` devuelve conteos por intención y producto mencionado en conversaciones distintas. `GET /admin/analytics/recent` devuelve hasta 20 predicciones sin texto ni teléfono. `GET /admin/analytics/handovers` muestra chats derivados al asesor. `GET /admin/analytics/commerce?days=1|7|30|90` agrega pagos reales de Supabase sin exponer filas de clientes. `GET /admin/analytics/history?days=1|7|30|90` reclasifica mensajes anteriores al primer evento PROY, rotulados como histórico inferido que puede incluir pruebas. Las rutas se sirven tanto en `main.py` con bot activo como en `dashboard_server.py` con bot detenido. El panel está en `/admin/dashboard`.
 
 SQLite guarda `model_events`: `event_key` (identificador del mensaje del proveedor), `contact_digest`, `conversation_id`, `occurred_at`, `intent`, `confidence`, `margin`, `route`, `status`, `model_sha256`, `input_sha256`. La entrada original ya está en `inbox.message` y se puede relacionar por `account` y `provider_id` con `event_key`. `model_event_products` guarda `product_key` y `product_name`. Las consultas son intereses detectados; **no son ventas confirmadas**. Una conversación nueva comienza después de 30 minutos sin eventos del mismo contacto. La misma plataforma o intención cuenta una vez por conversación dentro del período consultado.
 

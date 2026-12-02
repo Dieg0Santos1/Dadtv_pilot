@@ -7,3 +7,4 @@
 - Comparación reproducible con línea base, configuración APF3 reproducida, APF3 con controles de integridad y búsqueda PROY por CV. Se conserva el artefacto APF3 porque el candidato no mejora la validación descriptiva.
 - La ficha de coherencia declara explícitamente los criterios que aún no cumplen por falta de procedencia y muestra externa real. La mejora de modelo permanece exploratoria.
 - Correcciones de recepción de primer contacto WaSender y consulta de catálogo que ya estaban en el código local, con pruebas añadidas.
+- Unificación de rutas comerciales, histórico inferido y sesión privada entre el panel con bot detenido y `main.py` con bot activo. La cookie solo autoriza lecturas; los controles que modifican chats siguen requiriendo Bearer. Scripts preparados para alternar servicios y capturar evidencia sin mensajes ni teléfonos; falta instalarlos y ejecutar la prueba real de WhatsApp.

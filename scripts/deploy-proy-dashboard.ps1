@@ -5,7 +5,10 @@ $sourceRoot = Split-Path -Parent $PSScriptRoot
 $files = @(
     'backend\main.py',
     'backend\bot\analytics.py',
+    'backend\bot\commerce_analytics.py',
+    'backend\bot\dashboard_session.py',
     'backend\bot\engine.py',
+    'backend\bot\historical_analytics.py',
     'backend\bot\intent_model.py',
     'backend\bot\repository.py',
     'backend\bot\service.py',
