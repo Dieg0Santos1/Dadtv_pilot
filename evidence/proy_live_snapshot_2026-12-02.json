@@ -1,0 +1,60 @@
+{
+  "source": "VM administrative snapshot pasted by the project owner on 2026-12-02; identifiers omitted for repository copy",
+  "captured_at_utc": "2026-12-02T12:57:08.586364+00:00",
+  "health": {
+    "ok": true,
+    "mode": "live"
+  },
+  "model": {
+    "enabled": true,
+    "classes": [
+      "consulta",
+      "fuera_de_tema",
+      "ofensivo",
+      "pedido",
+      "reclamo",
+      "spam"
+    ],
+    "sha256": "e160a5adc3dfb3c7be65759ced6287d3a6817bf8e5f961916eeb22050d79297f"
+  },
+  "analytics_24h": {
+    "period_days": 1,
+    "messages_classified": 2,
+    "conversations": 1,
+    "intent_conversations": {
+      "pedido": 1
+    },
+    "product_interest_conversations": [
+      {
+        "key": "hbo-max",
+        "name": "HBO Max",
+        "conversations": 1
+      }
+    ],
+    "model_failures": 0,
+    "clarifications": 1,
+    "counting_rule": "Una conversacion por contacto tras menos de 30 minutos de inactividad; cada intencion y plataforma cuenta una vez por conversacion.",
+    "sales_included": false
+  },
+  "recent_predictions": [
+    {
+      "occurred_at_utc": "2026-12-02T12:52:35.130596+00:00",
+      "intent": "pedido",
+      "confidence": 0.7433169625373438,
+      "margin": 0.6705941967364917,
+      "route": "quote",
+      "status": "ok",
+      "model_sha256": "e160a5adc3dfb3c7be65759ced6287d3a6817bf8e5f961916eeb22050d79297f"
+    },
+    {
+      "occurred_at_utc": "2026-12-02T12:49:24.621095+00:00",
+      "intent": "consulta",
+      "confidence": 0.3866663753915099,
+      "margin": 0.10244506636426376,
+      "route": "clarification",
+      "status": "ok",
+      "model_sha256": "e160a5adc3dfb3c7be65759ced6287d3a6817bf8e5f961916eeb22050d79297f"
+    }
+  ],
+  "redactions": ["input_sha256", "since_epoch", "exact input text", "phone"]
+}
