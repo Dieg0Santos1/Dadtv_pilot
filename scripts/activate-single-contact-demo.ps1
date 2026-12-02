@@ -45,7 +45,7 @@ try {
     Push-Location $backend
     try {
         $env:PROY_DEMO_PHONE = $OnlyPhone
-        & $python -c 'import os; from dotenv import load_dotenv; load_dotenv(".env", override=True); from bot.settings import Settings; s=Settings.from_env(); s.validate(); assert s.mode=="live" and s.test_contacts_only and s.allowed_phones==(os.environ["PROY_DEMO_PHONE"],) and s.send_enabled and not s.commerce_enabled and not s.renewal_enabled and not s.whatsapp_recharge_enabled'
+        & $python (Join-Path $PSScriptRoot 'validate-single-contact-demo.py') $backend
         if ($LASTEXITCODE -ne 0) { throw 'La configuracion restringida no paso la validacion.' }
     } finally { Remove-Item Env:PROY_DEMO_PHONE -ErrorAction SilentlyContinue; Pop-Location }
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'switch-to-live-demo.ps1')
