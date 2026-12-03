@@ -133,6 +133,17 @@ async function load() {
       row($('recent'), `${when} · ${label} · ${event.route} · ${score}`, event.status);
     }
     if (!recent.length) empty($('recent'), 'Aún no hay predicciones nuevas. El historial inferido no crea eventos; estos aparecen cuando el bot procesa mensajes con el modelo activo.');
+    $('receipt-review').replaceChildren();
+    const receipts = commerce?.receipt_review;
+    if (receipts?.available) {
+      row($('receipt-review'), 'Pendientes de revisión', receipts.counts.pending);
+      row($('receipt-review'), 'Aprobados según registro', receipts.counts.approved);
+      row($('receipt-review'), 'Rechazados según registro', receipts.counts.rejected);
+      $('receipt-note').textContent = receipts.note;
+    } else {
+      empty($('receipt-review'), 'No se pudieron consultar los comprobantes.');
+      $('receipt-note').textContent = 'No se interpreta una consulta fallida como cero comprobantes.';
+    }
     if (commerce) {
       $('ventas').textContent = commerce.confirmed_sales;
       $('renovaciones').textContent = commerce.recorded_renewals;

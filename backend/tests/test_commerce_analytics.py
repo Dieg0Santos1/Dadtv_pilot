@@ -1,7 +1,21 @@
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
-from bot.commerce_analytics import commerce_summary
+from bot.commerce_analytics import commerce_summary, receipt_review_summary
+
+
+def test_receipt_review_filters_tenant_and_period_without_private_fields():
+    now = datetime(2026, 12, 2, tzinfo=timezone.utc)
+    rows = [
+        {"id": "a", "tenant_id": "ours", "status": "pending", "created_at": "2026-12-01T12:00:00Z", "ocr_text": "private"},
+        {"id": "b", "tenant_id": "other", "status": "approved", "created_at": "2026-12-01T12:00:00Z"},
+        {"id": "c", "tenant_id": "ours", "status": "approved", "created_at": "2026-11-01T12:00:00Z"},
+        {"id": "d", "tenant_id": "ours", "status": "rejected", "created_at": "2027-01-01T12:00:00Z"},
+    ]
+    result = receipt_review_summary(FakeClient({"recargas": rows}), "ours", 1, now)
+    assert result["counts"] == {"pending": 1, "approved": 0, "rejected": 0}
+    assert "private" not in str(result)
+    assert receipt_review_summary(FakeClient({}), "ours", 1, now)["available"] is False
 
 
 class FakeClient:

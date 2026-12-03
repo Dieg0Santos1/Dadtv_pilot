@@ -26,7 +26,7 @@ El dashboard cuenta `model_events` por período de 1, 7, 30 o 90 días y dedupli
 
 ## Endpoint y reproducción
 
-`POST /admin/model/predict` tiene el contrato en `docs/PROY_API_CONTRACT.md`; requiere token, valida el texto y devuelve intención/confianza/margen/hash o 422/503. No verifica pagos ni registra ventas. La suite completa del 2 de diciembre pasó 148 pruebas. El modelo exportado tiene SHA-256 `e160a5adc3dfb3c7be65759ced6287d3a6817bf8e5f961916eeb22050d79297f`.
+`POST /admin/model/predict` tiene el contrato en `docs/PROY_API_CONTRACT.md`; requiere token, valida el texto y devuelve intención/confianza/margen/hash o 422/503. No verifica pagos ni registra ventas. La suite completa del 2 de diciembre pasó 149 pruebas. El modelo exportado tiene SHA-256 `e160a5adc3dfb3c7be65759ced6287d3a6817bf8e5f961916eeb22050d79297f`.
 
 ## Dependencias para el cierre
 
@@ -34,3 +34,6 @@ El dashboard cuenta `model_events` por período de 1, 7, 30 o 90 días y dedupli
 2. Ejecutar `backend/train_proy_comparison.py --external-test <csv-revisado>` una sola vez con la configuración congelada. Guardar métricas y matrices reales, incluso si empeoran.
 3. Aportar capturas anonimizadas del chat, del panel y del estado de comprobante, y log operativo de la misma prueba. Confirmar versión desplegada de la Edge Function. 
 4. DadTvPlay aporta acta/correo de autorización, validación de negocio, indicador antes/después, costos y decisión sobre mostrar comprobantes pendientes en el panel.
+
+
+Actualizacion del 2 de diciembre: el panel incorpora en codigo un resumen de recargas por estado (pendiente/aprobada/rechazada), periodo y tenant, sin OCR ni datos personales. Una prueba verifica aislamiento entre tiendas, fechas y fallo de consulta. Falta desplegar y comprobar visualmente esta nueva vista; no equivale a una verificacion bancaria. El propietario confirmo que ninguno de los contactos del lote de candidatos corresponde a clientes reales; este lote queda excluido de la prueba externa real. Las pruebas desde su numero se documentaran como controladas.

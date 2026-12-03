@@ -97,6 +97,7 @@ def commerce_summary(client, tenant_id, days, now=None):
     platforms.sort(key=lambda item: (-item["confirmed_sales"], item["name"]))
     denominator = len(paid_sale_ids)
     return {
+        "receipt_review": receipt_review_summary(client, tenant_id, days, now),
         "period_days": days,
         "confirmed_sales": len(period_sales),
         "recorded_renewals": len(period_renewals),
@@ -114,3 +115,30 @@ def commerce_summary(client, tenant_id, days, now=None):
         "source": "Supabase pagos_ventas tipo venta/renovacion; consultas de solo lectura",
         "service_names": list(services.values()),
     }
+
+
+def receipt_review_summary(client, tenant_id, days, now=None):
+    """Read documentary decisions without exposing OCR or customer data."""
+    if days not in {1, 7, 30, 90}:
+        raise ValueError("Periodo no permitido")
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=days)
+    counts = {"pending": 0, "approved": 0, "rejected": 0}
+    try:
+        offset = 0
+        while True:
+            rows = (client.table("recargas").select("id,status,created_at")
+                    .eq("tenant_id", tenant_id).order("id")
+                    .range(offset, offset + 499).execute().data or [])
+            for item in rows:
+                date = _date(item.get("created_at"))
+                if date is not None and cutoff <= date <= now and item.get("status") in counts:
+                    counts[item["status"]] += 1
+            if len(rows) < 500:
+                break
+            offset += 500
+    except Exception:
+        return {"available": False, "period_days": days}
+    return {"available": True, "period_days": days, "counts": counts,
+            "note": "Estados guardados de revisión documental; no verifican directamente el abono en Yape/Plin. "
+                    "Las imágenes rechazadas antes de crear una recarga no aparecen en este resumen."}
