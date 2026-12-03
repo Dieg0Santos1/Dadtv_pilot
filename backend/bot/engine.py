@@ -227,6 +227,25 @@ class Engine:
                 state,
             )
         norm = normalize(text).strip()
+        menu_selection = bool(
+            pending and pending.get("options")
+            and re.fullmatch(
+                r"(?:(?:quiero|elijo|escojo|selecciono)\s+)?(?:la\s+)?(?:opcion\s*)?\d{1,2}",
+                norm,
+            )
+        )
+        menu_number = (
+            int(re.search(r"\d{1,2}$", norm).group()) if menu_selection else None
+        )
+        pending_addition = bool(
+            pending and pending.get("quote")
+            and re.search(r"\b(?:tambien|anadir|agregar|sumar)\b", norm)
+        )
+        if menu_selection and not (1 <= menu_number <= len(pending["options"])):
+            return Reply(
+                f"Dime una opción del 1 al {len(pending['options'])} para continuar.",
+                state, route="menu_clarification",
+            )
         explicit_recharge = any(
             word in norm for word in ("recarg", "yape", "plin", "comprobante", "ya pague")
         )
@@ -403,7 +422,7 @@ class Engine:
             return Reply("Pedido cancelado. Puedes consultar el catálogo cuando quieras.", state)
         # Las confirmaciones, pagos y elecciones de un pedido en curso se
         # validan con reglas y estado. El modelo dirige consultas libres.
-        if self.intent_model and not affirmative(text) and (
+        if self.intent_model and not affirmative(text) and not (menu_selection or pending_addition) and (
             not pending or (prediction and prediction.intent == "reclamo")
         ):
             catalog_browse = bool(
@@ -520,6 +539,24 @@ class Engine:
             if mentioned and not available_mentioned:
                 state["pending"] = None
                 return self.speech(state, "unavailable", answer=listed_answer(mentioned))
+            if (pending and pending.get("quote") and available_mentioned
+                    and re.search(r"\b(?:tambien|anadir|agregar|sumar)\b", norm)):
+                current_ids = {
+                    item.get("product_id") for item in pending["quote"].get("items", [])
+                }
+                if not current_ids.intersection(p.id for p in available_mentioned):
+                    current_labels = [
+                        item.get("label", "el producto elegido")
+                        for item in pending["quote"].get("items", [])
+                    ]
+                    current_label = ", ".join(dict.fromkeys(current_labels)) or "tu producto elegido"
+                    return Reply(
+                        f"Veo que {current_label} sigue pendiente de confirmación. "
+                        "Para no reemplazarlo ni cobrarte por error, procesemos un pedido a la vez: "
+                        "responde «confirmo» para continuar con ese pedido, o «cancelar» y luego "
+                        "elegimos el otro producto. Todavía no añadí el nuevo producto.",
+                        state, route="pending_quote_conflict",
+                    )
             # El modelo y las alternativas ven el precio que corresponde a este cliente.
             offered = [
                 replace(
@@ -535,7 +572,24 @@ class Engine:
                 )
                 for p in products
             ]
-            decision = await self.assistant.decide(text, offered, history, pending, context)
+            selected_option = None
+            if menu_selection:
+                option_ids = pending["options"]
+                selected_option = option_ids[menu_number - 1]
+            if selected_option and selected_option in {p.id for p in products}:
+                decision = {
+                    "action": "order",
+                    "selections": [{"product_id": selected_option, "qty": 1}],
+                    "product_ids": [selected_option],
+                }
+            elif selected_option:
+                state["pending"] = None
+                return Reply(
+                    "Esa opción ya no tiene disponibilidad. Te mostraré las opciones actuales; "
+                    "dime cuál quieres elegir.", state, route="menu_option_unavailable",
+                )
+            else:
+                decision = await self.assistant.decide(text, offered, history, pending, context)
             action = decision["action"]
             if (
                 self.intent_model and prediction and prediction.intent == "consulta"

@@ -259,6 +259,56 @@ def test_old_recharge_does_not_capture_a_plan_number_or_survive_cancellation():
     asyncio.run(check())
 
 
+def test_numeric_plan_selection_is_not_routed_as_a_complaint():
+    from bot.intent_model import IntentPrediction
+
+    class ComplaintModel:
+        artifact_sha256 = "test-model"
+
+        def predict(self, text):
+            return IntentPrediction("reclamo", 0.99, 0.98, True)
+
+    catalog = DemoCatalog()
+    state = {
+        "pending": {
+            "options": ["demo-disney:perfil:1", "demo-disney:perfil:3"],
+            "expires_at": float("inf"),
+        }
+    }
+    engine = Engine(Settings(), catalog, DemoCommerce(), RuleAssistant(), ComplaintModel())
+    reply = asyncio.run(
+        engine.handle("51912345678", "La opción 1", False, state, [], "menu-1")
+    )
+
+    assert not reply.state.get("human_paused")
+    assert reply.state["pending"]["quote"]["items"][0]["product_id"] == "demo-disney:perfil:1"
+    assert "18.00" in reply.text
+
+
+def test_adding_another_platform_does_not_replace_pending_quote():
+    catalog = DemoCatalog()
+    original_quote = {
+        "order_id": "pending-order",
+        "quote": {
+            "total": "15.00",
+            "items": [{"product_id": "demo-netflix:perfil:1", "label": "Netflix perfil 1 mes"}],
+        },
+        "expires_at": float("inf"),
+    }
+    state = {"pending": original_quote}
+    engine = Engine(Settings(), catalog, DemoCommerce(), RuleAssistant())
+    reply = asyncio.run(
+        engine.handle(
+            "51912345678", "También quiero añadir una cuenta Disney", False,
+            state, [], "add-disney",
+        )
+    )
+
+    assert reply.route == "pending_quote_conflict"
+    assert reply.state["pending"] == original_quote
+    assert "confirmo" in reply.text and "cancelar" in reply.text
+
+
 @pytest.mark.parametrize("action", ["catalog", "unavailable"])
 def test_missing_requested_platform_does_not_list_unrelated_products(action):
     class NoDisney(DemoCatalog):
