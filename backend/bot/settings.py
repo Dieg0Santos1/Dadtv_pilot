@@ -52,6 +52,7 @@ class Settings:
     commerce_enabled: bool = False
     renewal_enabled: bool = False
     test_contacts_only: bool = True
+    default_paused: bool = False
     allowed_phones: tuple[str, ...] = ()
     support_alert_phone: str = ""
     poll_seconds: float = 30
@@ -98,6 +99,7 @@ class Settings:
             commerce_enabled=flag("BOT_COMMERCE_ENABLED"),
             renewal_enabled=flag("BOT_RENEWAL_ENABLED"),
             test_contacts_only=flag("BOT_TEST_CONTACTS_ONLY", True),
+            default_paused=flag("BOT_DEFAULT_PAUSED", False),
             allowed_phones=tuple(
                 phone_number(value.strip())
                 for value in os.getenv("BOT_ALLOWED_PHONES", "").split(",")
@@ -154,6 +156,8 @@ class Settings:
             raise ValueError("Las renovaciones reales requieren BOT_COMMERCE_ENABLED=true")
         if self.send_enabled and self.test_contacts_only and not self.allowed_phones:
             raise ValueError("Configura BOT_ALLOWED_PHONES antes de activar env�os en pruebas")
+        if self.default_paused and (self.mode != "live" or self.provider != "wasender"):
+            raise ValueError("BOT_DEFAULT_PAUSED requiere modo live con WaSender")
         if self.support_alert_phone:
             phone_number(self.support_alert_phone)
             if self.test_contacts_only and self.support_alert_phone not in self.allowed_phones:

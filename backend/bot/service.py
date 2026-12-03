@@ -2,8 +2,8 @@ import asyncio
 import logging
 import time
 
-from bot.domain import BusinessError
 from bot.analytics import catalog_interests
+from bot.domain import BusinessError
 from bot.recharge import WhatsAppRecharge
 from bot.transport import contact_allowed
 
@@ -34,6 +34,15 @@ class BotService:
             try:
                 state = await asyncio.to_thread(self.repository.session, phone)
                 if self.settings.mode == "live" and not contact_allowed(phone, self.settings):
+                    await asyncio.to_thread(self.repository.complete, batch, None, state)
+                    return True
+                if (self.settings.mode == "live" and self.settings.default_paused
+                        and state.get("manual_paused") is not False):
+                    # Opt-in mode: no chat is answered until the owner sends
+                    # "bot on" to that contact from the business WhatsApp.
+                    state.update(human_paused=True, manual_paused=True, pending=None)
+                    state.pop("recharge_amount", None)
+                    state.pop("recharge_focus", None)
                     await asyncio.to_thread(self.repository.complete, batch, None, state)
                     return True
                 # Pausar la conversacion tambien detiene comprobantes: la ruta de

@@ -288,3 +288,42 @@ def test_live_commerce_needs_an_active_sender():
 
     with pytest.raises(ValueError, match="compras reales"):
         settings.validate()
+
+
+def test_opt_in_mode_silences_new_contacts_until_owner_turns_bot_on(tmp_path):
+    phone = "51912345678"
+    settings = Settings(
+        mode="live", provider="wasender", database_path=str(tmp_path / "opt-in.sqlite3"),
+        test_contacts_only=False, default_paused=True,
+    )
+    repository = Repository(settings.database_path)
+    service = BotService(
+        settings, repository, Engine(settings, DemoCatalog(), DemoCommerce(), RuleAssistant()),
+        object(),
+    )
+
+    async def check():
+        repository.enqueue("hello-before-opt-in", phone, "Hola")
+        await service.process_once()
+        state = repository.session(phone)
+        assert state["human_paused"] is True
+        assert state["manual_paused"] is True
+        assert repository.stats()["outbox"] == {}
+
+        repository.pause(phone, False)  # Authenticated owner command `bot on`.
+        repository.enqueue("hello-after-opt-in", phone, "Hola")
+        await service.process_once()
+        assert repository.session(phone)["human_paused"] is False
+        assert repository.stats()["outbox"] == {"pending": 1}
+
+    asyncio.run(check())
+
+
+def test_pause_all_requires_owner_to_reenable_old_contacts(tmp_path):
+    repo = Repository(str(tmp_path / "pause-all.sqlite3"))
+    repo.pause("51911111111", False)
+    repo.pause("51922222222", False)
+
+    assert repo.pause_all() == 2
+    assert repo.session("51911111111")["human_paused"] is True
+    assert repo.session("51922222222")["manual_paused"] is True

@@ -16,8 +16,8 @@ from bot.commerce_analytics import commerce_summary
 from bot.dashboard_session import DashboardSession
 from bot.domain import BusinessError, phone_number
 from bot.engine import Engine
-from bot.intent_model import INTENTS, IntentModel, IntentPrediction
 from bot.historical_analytics import historical_summary
+from bot.intent_model import INTENTS, IntentModel, IntentPrediction
 from bot.repository import Repository
 from bot.service import BotService
 from bot.settings import Settings
@@ -174,7 +174,8 @@ def create_app(settings=None, service=None, commerce_provider=None):
 
     @app.get("/health")
     def health():
-        return {"ok": True, "mode": settings.mode}
+        return {"ok": True, "mode": settings.mode,
+                "default_paused": settings.default_paused}
 
     @app.get("/admin/status", dependencies=[Depends(admin)])
     async def status(request: Request):
@@ -189,6 +190,7 @@ def create_app(settings=None, service=None, commerce_provider=None):
             if app.state.bot.engine.intent_model else [],
             "intent_model_sha256": getattr(app.state.bot.engine.intent_model, "artifact_sha256", ""),
             "test_contacts_only": settings.test_contacts_only,
+            "default_paused": settings.default_paused,
             "allowed_contact_count": len(settings.allowed_phones),
             "queue": await asyncio.to_thread(request.app.state.bot.repository.stats),
             "wasender_webhook": app.state.webhook_diagnostics if settings.provider == "wasender" else None,

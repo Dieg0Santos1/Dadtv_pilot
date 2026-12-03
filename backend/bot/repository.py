@@ -4,9 +4,9 @@ import hashlib
 import json
 import sqlite3
 import time
-from uuid import uuid4
 from contextlib import contextmanager
 from pathlib import Path
+from uuid import uuid4
 
 
 class Repository:
@@ -356,6 +356,29 @@ class Repository:
                     "UPDATE outbox SET status='cancelled',body='' WHERE account=? AND phone=? AND status='pending' AND dedupe_key IS NULL",
                     (self.account, phone),
                 )
+
+    def pause_all(self):
+        """Require fresh owner opt-in for every existing private conversation."""
+        with self.transaction() as db:
+            rows = db.execute(
+                "SELECT phone,state FROM sessions WHERE account=?", (self.account,)
+            ).fetchall()
+            for row in rows:
+                state = json.loads(row["state"])
+                state.update(human_paused=True, manual_paused=True, pending=None)
+                state.pop("recharge_amount", None)
+                state.pop("recharge_focus", None)
+                state.pop("awaiting_recharge_amount", None)
+                db.execute(
+                    "UPDATE sessions SET state=? WHERE account=? AND phone=?",
+                    (json.dumps(state, ensure_ascii=False), self.account, row["phone"]),
+                )
+            db.execute(
+                "UPDATE outbox SET status='cancelled',body='',lease_until=0 "
+                "WHERE account=? AND status='pending' AND dedupe_key IS NULL",
+                (self.account,),
+            )
+            return len(rows)
 
     def stats(self):
         with self.transaction() as db:

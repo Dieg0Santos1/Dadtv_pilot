@@ -55,6 +55,13 @@ def test_env_normalizes_authorized_number(monkeypatch):
     assert settings.test_contacts_only
 
 
+def test_env_reads_default_paused(monkeypatch):
+    monkeypatch.setenv("BOT_DEFAULT_PAUSED", "true")
+    monkeypatch.setenv("BOT_MODE", "live")
+    monkeypatch.setenv("BOT_PROVIDER", "wasender")
+    assert Settings.from_env().default_paused
+
+
 def test_cannot_enable_test_sending_with_no_contacts():
     settings = Settings(
         mode="live",
