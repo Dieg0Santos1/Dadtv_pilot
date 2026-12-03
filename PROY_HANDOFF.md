@@ -45,8 +45,8 @@ El backend utiliza el modelo exportado en el servidor. La entrada del mensaje qu
 
 | Observación del reporte | Cambio aplicado | Evidencia / límite |
 |---|---|---|
-| Dataset mixto sin origen por fila; 180 filas y cuatro clases <30 | Validador de duplicados, etiquetas y posible PII; protocolo para reconstrucción autorizada | `train_proy_comparison.py`, `REAL_DATA_PROTOCOL.md`; **origen sigue sin acreditarse**, 0 casos reales externos |
-| Prueba APF3 y APF2 inspeccionadas | Excluidas de selección; nueva prueba externa opcional solo después de congelar configuración | `train_proy_comparison.py`; `external_test=null` |
+| Dataset mixto sin procedencia acreditada; 180 filas y cuatro clases <30 | Columna `origin=unknown` por fila, validador de duplicados/PII y exportador privado de candidatos para dos revisores | `train_proy_comparison.py`, `REAL_DATA_PROTOCOL.md`; **origen sigue sin acreditarse**, 0 casos reales externos |
+| Prueba APF3 y APF2 inspeccionadas | Excluidas de selección; prueba externa **obligatoria** después de congelar configuración | `train_proy_comparison.py`; `external_test=null` hasta recibir ≥30 mensajes reales revisados |
 | Sin grilla ni CV de hiperparámetros | GridSearchCV 8 combinaciones, 3 pliegues estratificados solo sobre entrenamiento | `proy_search` en reporte JSON |
 | Falta umbral mínimo preregistrado | Se mantienen umbrales operativos configurables; no se afirma un umbral de calidad preregistrado retroactivamente | `Settings.intent_confidence_threshold`, `.intent_margin_threshold`; evaluación futura pendiente |
 | Contrato de inferencia solo lógico | Endpoint protegido y esquema de entrada/salida | `POST /admin/model/predict`, pruebas 401/422/200 |
@@ -82,3 +82,5 @@ El panel requiere token administrativo y no muestra texto o teléfono de las pre
 **Dependencias de DadTvPlay y del grupo:** el dueño indicó el 2 de diciembre que existe autorización escrita, permiso para publicar un CSV anonimizado y dos revisores, pero la constancia y los registros aún no fueron vistos por Codex. En la VM, `scripts/audit-message-source.py` contó 611 textos de 10 contactos y 50 textos de 9 contactos después de excluir teléfonos de prueba configurados. Son candidatos, no casos reales acreditados: pueden incluir otras pruebas y deben verificarse origen de cliente, autorización, anonimización y dos etiquetas independientes; reservar al menos 30 para evaluación externa. También faltan validación documentada del dueño y dos recomendaciones, base y medición del indicador APF1, costos/facturas, revisión de privacidad, capturas y logs anonimizados de la demo en VM, y constancia académica por tamaño del grupo. Sin ello, el informe debe indicar pendientes.
 
 **Prompts y validación humana:** [`docs/CODEX_PROMPTS_PROY.md`](docs/CODEX_PROMPTS_PROY.md). No se subieron claves, tokens, contactos ni comprobantes.
+
+**Auditoría final en curso:** [`docs/FINAL_TECH_AUDIT.md`](docs/FINAL_TECH_AUDIT.md) enumera los siete criterios, el alcance documental del verificador de comprobantes y las evidencias que siguen pendientes. El CSV histórico ahora explicita `origin=unknown` por fila; eso mejora la trazabilidad de la incertidumbre, pero no acredita los 30 casos reales exigidos. El script de evaluación ahora incluye la línea base y métricas por clase para la futura prueba externa.

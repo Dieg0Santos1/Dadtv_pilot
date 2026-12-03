@@ -18,7 +18,7 @@ from bot.intent_model import INTENTS
 from sklearn.dummy import DummyClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
 from sklearn.pipeline import make_pipeline
 
@@ -40,7 +40,7 @@ def normalized(text):
 def read_csv(path, require_origin=False):
     with path.open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
-        required = {"text", "label"} | ({"origin", "reviewed_label"} if require_origin else set())
+        required = {"text", "label", "origin"} | ({"reviewed_label"} if require_origin else set())
         if not required.issubset(reader.fieldnames or []):
             raise ValueError(f"Faltan columnas requeridas en {path.name}")
         rows = list(reader)
@@ -49,15 +49,18 @@ def read_csv(path, require_origin=False):
     seen = {}
     for row in rows:
         text, label = row["text"].strip(), row["label"].strip()
+        origin = row["origin"].strip()
         if not text or label not in INTENTS:
             raise ValueError("Texto o etiqueta invalida")
+        if origin not in {"real", "simulated", "controlled", "unknown"}:
+            raise ValueError("Origen de fila invalido")
         if re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|https?://|\+?\d{8,}", text):
             raise ValueError("El CSV contiene un posible correo, enlace o telefono")
         key = normalized(text)
         if key in seen:
             raise ValueError("Hay frases duplicadas o contradictorias tras normalizar")
         seen[key] = label
-        if require_origin and (row["origin"] != "real" or row["reviewed_label"] != "true"):
+        if require_origin and (origin != "real" or row["reviewed_label"] != "true"):
             raise ValueError("La evaluacion externa exige origen real y etiqueta revisada")
     return rows, seen
 
@@ -78,6 +81,13 @@ def score(model, texts, labels):
         "count": len(labels),
         "accuracy": float(accuracy_score(labels, predicted)),
         "macro_f1": float(f1_score(labels, predicted, labels=CLASSES, average="macro", zero_division=0)),
+        "per_class": {
+            name: {metric: float(values[metric]) if metric != "support" else int(values[metric])
+                   for metric in ("precision", "recall", "f1-score", "support")}
+            for name, values in classification_report(
+                labels, predicted, labels=CLASSES, output_dict=True, zero_division=0
+            ).items() if name in CLASSES
+        },
         "confusion_matrix": confusion_matrix(labels, predicted, labels=CLASSES).tolist(),
     }
 
@@ -145,7 +155,9 @@ def main():
         "protocol": "Validacion descriptiva; no hay prueba final nueva autorizada",
         "dataset": {"path": "backend/data/training_data.csv", "sha256": hashlib.sha256(DATA.read_bytes()).hexdigest(),
                     "count": len(rows), "unique_normalized": len(normalized_training),
-                    "class_counts": dict(Counter(labels)), "origin": "fuente primaria no documentada"},
+                    "class_counts": dict(Counter(labels)),
+                    "origin_counts": dict(Counter(row["origin"].strip() for row in rows)),
+                    "origin": "fuente primaria no documentada"},
         "split": {"train": len(train), "validation": len(validation),
                   "old_inspected_excluded": len(old_inspected),
                   "outer_test_size": 0.2, "outer_random_state": 42,
@@ -177,8 +189,8 @@ def main():
             "plausible_relationships": {"status": "unverified", "reason": "Sin origen por fila ni segunda anotacion no puede auditarse contra el negocio."},
             "signal_not_null_or_perfect": {"status": "pass" if baseline_result["macro_f1"] < results[selected]["macro_f1"] < 1 else "fail",
                                            "reason": "Comparacion con DummyClassifier en la validacion descriptiva."},
-            "apf2_data_contract": {"status": "incomplete", "reason": "Texto y etiqueta presentes; faltan origen, fecha e identificador de conversacion."},
-            "real_and_simulated_mix": {"status": "fail", "reason": "No hay origen por fila ni 30 casos reales autorizados para evaluacion externa."},
+            "apf2_data_contract": {"status": "incomplete", "reason": "Texto, etiqueta y columna origin presentes; los 180 valores origin=unknown no acreditan procedencia y faltan fecha e identificador de conversacion."},
+            "real_and_simulated_mix": {"status": "fail", "reason": "Las 180 filas originales tienen origen no documentado; no hay 30 casos reales autorizados y revisados para evaluacion externa."},
         },
         "improvement_eligibility": "exploratory_only; the seven coherence criteria do not all pass",
         "limitations": [
@@ -201,7 +213,11 @@ def main():
             "count": len(external), "origin": "real declarado y etiqueta revisada; verificar autorizacion fuera del script",
             "sha256": hashlib.sha256(args.external_test.read_bytes()).hexdigest(),
             "class_counts": dict(Counter(y_external)),
-            "metrics": {name: score(model, x_external, y_external) for name, model in models.items()},
+            "classes_order": CLASSES,
+            "metrics": {
+                "baseline_most_frequent": score(baseline, x_external, y_external),
+                **{name: score(model, x_external, y_external) for name, model in models.items()},
+            },
         }
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

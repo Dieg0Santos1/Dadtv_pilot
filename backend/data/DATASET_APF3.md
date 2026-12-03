@@ -1,7 +1,10 @@
 # Datos de clasificación APF3
 
 `training_data.csv` está versionado en esta carpeta. Contiene 180 frases cortas
-con las columnas `text,label`; no contiene teléfonos, nombres, credenciales ni
+con las columnas `text,label,origin`; las 180 filas llevan `origin=unknown` porque
+la fuente primaria no quedó documentada. Este valor no equivale a `real`,
+`simulated` ni `controlled`; se conservará hasta obtener procedencia verificable.
+El archivo no contiene teléfonos, nombres, credenciales ni
 comprobantes. Las etiquetas se asignaron manualmente. El archivo y el código
 disponible no registran la fuente primaria de cada frase, ni incluyen IDs de
 conversaciones o consentimiento para reutilizarlas. Por tanto, **no se puede

@@ -2,7 +2,7 @@
   "protocol": "Validacion descriptiva; no hay prueba final nueva autorizada",
   "dataset": {
     "path": "backend/data/training_data.csv",
-    "sha256": "035aecb80037253abc33f1a8dfb3a5bc7accd52cf00656f6e7ea1ded7a0f5477",
+    "sha256": "840707691b55e88288ab33b80c7975c8a32acea1bddef517081e9e7fdd0181ca",
     "count": 180,
     "unique_normalized": 180,
     "class_counts": {
@@ -12,6 +12,9 @@
       "fuera_de_tema": 20,
       "ofensivo": 20,
       "spam": 26
+    },
+    "origin_counts": {
+      "unknown": 180
     },
     "origin": "fuente primaria no documentada"
   },
@@ -90,6 +93,44 @@
       "count": 36,
       "accuracy": 0.2777777777777778,
       "macro_f1": 0.07246376811594203,
+      "per_class": {
+        "consulta": {
+          "precision": 0.2777777777777778,
+          "recall": 1.0,
+          "f1-score": 0.43478260869565216,
+          "support": 10
+        },
+        "fuera_de_tema": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 4
+        },
+        "ofensivo": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 4
+        },
+        "pedido": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 8
+        },
+        "reclamo": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 5
+        },
+        "spam": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 5
+        }
+      },
       "confusion_matrix": [
         [
           10,
@@ -147,6 +188,44 @@
       "count": 36,
       "accuracy": 0.8333333333333334,
       "macro_f1": 0.8373617123617124,
+      "per_class": {
+        "consulta": {
+          "precision": 0.7272727272727273,
+          "recall": 0.8,
+          "f1-score": 0.7619047619047619,
+          "support": 10
+        },
+        "fuera_de_tema": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1-score": 0.8571428571428571,
+          "support": 4
+        },
+        "ofensivo": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1-score": 0.8571428571428571,
+          "support": 4
+        },
+        "pedido": {
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1-score": 0.8888888888888888,
+          "support": 8
+        },
+        "reclamo": {
+          "precision": 1.0,
+          "recall": 0.6,
+          "f1-score": 0.75,
+          "support": 5
+        },
+        "spam": {
+          "precision": 0.8333333333333334,
+          "recall": 1.0,
+          "f1-score": 0.9090909090909091,
+          "support": 5
+        }
+      },
       "confusion_matrix": [
         [
           8,
@@ -202,6 +281,44 @@
       "count": 36,
       "accuracy": 0.8333333333333334,
       "macro_f1": 0.8373617123617124,
+      "per_class": {
+        "consulta": {
+          "precision": 0.7272727272727273,
+          "recall": 0.8,
+          "f1-score": 0.7619047619047619,
+          "support": 10
+        },
+        "fuera_de_tema": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1-score": 0.8571428571428571,
+          "support": 4
+        },
+        "ofensivo": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1-score": 0.8571428571428571,
+          "support": 4
+        },
+        "pedido": {
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1-score": 0.8888888888888888,
+          "support": 8
+        },
+        "reclamo": {
+          "precision": 1.0,
+          "recall": 0.6,
+          "f1-score": 0.75,
+          "support": 5
+        },
+        "spam": {
+          "precision": 0.8333333333333334,
+          "recall": 1.0,
+          "f1-score": 0.9090909090909091,
+          "support": 5
+        }
+      },
       "confusion_matrix": [
         [
           8,
@@ -257,6 +374,44 @@
       "count": 36,
       "accuracy": 0.8333333333333334,
       "macro_f1": 0.8373617123617124,
+      "per_class": {
+        "consulta": {
+          "precision": 0.7272727272727273,
+          "recall": 0.8,
+          "f1-score": 0.7619047619047619,
+          "support": 10
+        },
+        "fuera_de_tema": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1-score": 0.8571428571428571,
+          "support": 4
+        },
+        "ofensivo": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1-score": 0.8571428571428571,
+          "support": 4
+        },
+        "pedido": {
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1-score": 0.8888888888888888,
+          "support": 8
+        },
+        "reclamo": {
+          "precision": 1.0,
+          "recall": 0.6,
+          "f1-score": 0.75,
+          "support": 5
+        },
+        "spam": {
+          "precision": 0.8333333333333334,
+          "recall": 1.0,
+          "f1-score": 0.9090909090909091,
+          "support": 5
+        }
+      },
       "confusion_matrix": [
         [
           8,
@@ -337,11 +492,11 @@
     },
     "apf2_data_contract": {
       "status": "incomplete",
-      "reason": "Texto y etiqueta presentes; faltan origen, fecha e identificador de conversacion."
+      "reason": "Texto, etiqueta y columna origin presentes; los 180 valores origin=unknown no acreditan procedencia y faltan fecha e identificador de conversacion."
     },
     "real_and_simulated_mix": {
       "status": "fail",
-      "reason": "No hay origen por fila ni 30 casos reales autorizados para evaluacion externa."
+      "reason": "Las 180 filas originales tienen origen no documentado; no hay 30 casos reales autorizados y revisados para evaluacion externa."
     }
   },
   "improvement_eligibility": "exploratory_only; the seven coherence criteria do not all pass",
