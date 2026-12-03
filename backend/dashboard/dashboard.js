@@ -5,7 +5,10 @@ const labels = {
 };
 let token = '';
 const pageSize = 10;
+const recentPageSize = 3;
 const rankings = {};
+let recentEvents = [];
+let recentPage = 0;
 
 function row(target, name, value, href) {
   const item = document.createElement('div');
@@ -60,6 +63,40 @@ function showRanking(targetId) {
 function ranked(targetId, pagerId, entries, field, unit, noData) {
   rankings[targetId] = { entries, field, unit, noData, pagerId, page: 0 };
   showRanking(targetId);
+}
+
+function showRecent() {
+  const target = $('recent');
+  const pager = $('recent-pager');
+  target.replaceChildren();
+  pager.replaceChildren();
+  if (!recentEvents.length) {
+    empty(target, 'Aún no hay predicciones nuevas. El historial inferido no crea eventos; estos aparecen cuando el bot procesa mensajes con el modelo activo.');
+    return;
+  }
+  const pageCount = Math.ceil(recentEvents.length / recentPageSize);
+  recentPage = Math.min(recentPage, pageCount - 1);
+  const start = recentPage * recentPageSize;
+  for (const event of recentEvents.slice(start, start + recentPageSize)) {
+    const when = new Date(event.occurred_at * 1000).toLocaleString('es-PE');
+    const label = labels[event.intent] || 'Sin clasificación';
+    const score = event.confidence == null ? 'sin confianza' : `${Math.round(event.confidence * 100)} %`;
+    row(target, `${when} · ${label} · ${event.route} · ${score}`, event.status);
+  }
+  if (pageCount === 1) return;
+  const previous = document.createElement('button');
+  previous.type = 'button';
+  previous.textContent = 'Anterior';
+  previous.disabled = recentPage === 0;
+  previous.addEventListener('click', () => { recentPage -= 1; showRecent(); });
+  const position = document.createElement('span');
+  position.textContent = `${start + 1}–${Math.min(start + recentPageSize, recentEvents.length)} de ${recentEvents.length}`;
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.textContent = 'Siguiente';
+  next.disabled = recentPage === pageCount - 1;
+  next.addEventListener('click', () => { recentPage += 1; showRecent(); });
+  pager.append(previous, position, next);
 }
 
 async function get(path) {
@@ -125,14 +162,9 @@ async function load() {
       }
     }
     if (!paused.length) empty($('paused'), 'No hay chats pausados por atención humana.');
-    $('recent').replaceChildren();
-    for (const event of recent) {
-      const when = new Date(event.occurred_at * 1000).toLocaleString('es-PE');
-      const label = labels[event.intent] || 'Sin clasificación';
-      const score = event.confidence == null ? 'sin confianza' : `${Math.round(event.confidence * 100)} %`;
-      row($('recent'), `${when} · ${label} · ${event.route} · ${score}`, event.status);
-    }
-    if (!recent.length) empty($('recent'), 'Aún no hay predicciones nuevas. El historial inferido no crea eventos; estos aparecen cuando el bot procesa mensajes con el modelo activo.');
+    recentEvents = recent;
+    recentPage = 0;
+    showRecent();
     $('receipt-review').replaceChildren();
     const receipts = commerce?.receipt_review;
     if (receipts?.available) {
