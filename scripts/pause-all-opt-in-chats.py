@@ -14,5 +14,14 @@ from bot.settings import Settings  # noqa: E402
 
 settings = Settings.from_env()
 settings.validate()
-count = Repository(settings.database_path).pause_all()
+if settings.mode == "live":
+    provider_account = (
+        settings.wasender_account_phone
+        if settings.provider == "wasender"
+        else settings.wamundo_account
+    )
+    account = f"{settings.tenant_id}:{settings.provider}:{provider_account}"
+else:
+    account = "demo"
+count = Repository(settings.database_path, account, settings.max_attempts).pause_all()
 print(f"Conversaciones existentes pausadas: {count}")
