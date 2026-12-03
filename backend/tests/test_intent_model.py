@@ -80,6 +80,39 @@ def test_low_confidence_asks_clarification_without_commercial_action():
     assert not commerce.results
 
 
+def test_explicit_balance_reads_account_without_model_or_transaction():
+    class UnavailableModel:
+        def predict(self, text):
+            raise AssertionError('Balance must not invoke the classifier')
+
+    bot = engine()
+    bot.intent_model = UnavailableModel()
+    state = {"pending": {"quote": {"total": "15.00"}}}
+    for message in ("saldo", "¿Cuál es mi saldo?", "cuanto saldo tengo"):
+        result = reply(bot, message, state)
+        assert result.text == "Tienes S/ 100.00 en tu billetera."
+        assert result.route == "balance_readonly"
+        assert result.state == state
+        assert result.model_event is None
+        assert not bot.commerce.results
+    bot.catalog.customer = lambda phone: None
+    assert "registr" in reply(bot, "saldo").text.lower()
+    assert reply(bot, "saldo", {"human_paused": True}).text is None
+
+
+def test_balance_word_does_not_override_complaint_prediction():
+    from bot.intent_model import IntentPrediction
+
+    class ComplaintModel:
+        def predict(self, text):
+            return IntentPrediction('reclamo', 0.9, 0.8, True)
+
+    bot = engine()
+    bot.intent_model = ComplaintModel()
+    result = reply(bot, "mi saldo esta mal")
+    assert result.state['human_paused'] is True
+
+
 def test_explicit_catalog_browse_uses_model_consulta_and_available_products(caplog):
     commerce = DemoCommerce()
     bot = engine(commerce=commerce)

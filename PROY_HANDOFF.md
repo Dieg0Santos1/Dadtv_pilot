@@ -89,3 +89,6 @@ El panel requiere token administrativo y no muestra texto o teléfono de las pre
 
 
 Actualizacion del 2 de diciembre: el panel incorpora en codigo un resumen de recargas por estado (pendiente/aprobada/rechazada), periodo y tenant, sin OCR ni datos personales. Una prueba verifica aislamiento entre tiendas, fechas y fallo de consulta. Falta desplegar y comprobar visualmente esta nueva vista; no equivale a una verificacion bancaria. Correccion de procedencia: el propietario confirmo posteriormente que C08 corresponde a una consulta autentica y autorizo su uso. Sus 23 filas producen 21 candidatos tras excluir dos coincidencias con entrenamiento; siguen pendientes revision de privacidad, dos etiquetas independientes y suficiencia de contexto. Los otros contactos permanecen sin confirmar. No se ejecuto evaluacion sobre esos candidatos. Las pruebas desde su numero se documentaran como controladas.
+
+
+Correccion 2026-12-03: consulta explicita de saldo independiente de ML; suite actual: 151 pruebas aprobadas. Ver evidence/proy_pytest.txt. Despliegue y verificacion de esta correccion en VM pendientes.

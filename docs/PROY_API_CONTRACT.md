@@ -15,3 +15,6 @@ En el flujo de WhatsApp, el backend llama al mismo artefacto exportado antes de 
 SQLite guarda `model_events`: `event_key` (identificador del mensaje del proveedor), `contact_digest`, `conversation_id`, `occurred_at`, `intent`, `confidence`, `margin`, `route`, `status`, `model_sha256`, `input_sha256`. La entrada original ya está en `inbox.message` y se puede relacionar por `account` y `provider_id` con `event_key`. `model_event_products` guarda `product_key` y `product_name`. Las consultas son intereses detectados; **no son ventas confirmadas**. Una conversación nueva comienza después de 30 minutos sin eventos del mismo contacto. La misma plataforma o intención cuenta una vez por conversación dentro del período consultado.
 
 La huella de entrada permite cotejo, pero los mensajes crudos en `inbox` e `history` exigen definir retención, acceso y aviso antes de acreditar cumplimiento de privacidad. No se copian esos datos al repositorio.
+
+
+Actualizacion 2026-12-03: comandos completos de consulta de saldo usan la ruta balance_readonly. Consultan la cuenta autenticada por el remitente, respetan la pausa y no llaman al clasificador ni generan model_events. No confirman ni cobran pedidos. Las frases de reclamo que mencionan saldo siguen por el clasificador.

@@ -58,6 +58,18 @@ class Engine:
     async def handle(self, phone, text, attachment, state, history, batch_id):
         if state.get("human_paused"):
             return Reply(None, copy.deepcopy(state))
+        # Explicit read-only account commands do not depend on an ML prediction.
+        # Match complete phrases so a complaint mentioning saldo is not swallowed.
+        if not attachment and normalize(text).strip(" .?!¿¡") in {
+            "saldo", "mi saldo", "ver saldo", "consultar saldo", "cuanto saldo tengo",
+            "cual es mi saldo", "cuanto tengo en mi billetera",
+        }:
+            try:
+                customer = await asyncio.to_thread(self.catalog.customer, phone)
+                message = wallet_note(customer_context(customer), store_url=self.settings.store_url)
+            except BusinessError as error:
+                message = str(error)
+            return Reply(message, copy.deepcopy(state), event="balance", route="balance_readonly")
         prediction = None
         if self.intent_model and text.strip():
             try:
