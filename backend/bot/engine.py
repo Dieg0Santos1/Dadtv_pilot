@@ -58,6 +58,42 @@ class Engine:
     async def handle(self, phone, text, attachment, state, history, batch_id):
         if state.get("human_paused"):
             return Reply(None, copy.deepcopy(state))
+        state = copy.deepcopy(state)
+        # A recharge amount is accepted only after the bot explicitly asked
+        # for it. The legacy focus flag is supported for sessions created by
+        # older versions, but never overrides an active numeric catalog menu.
+        if (not attachment and self.settings.whatsapp_recharge_enabled
+                and (state.get("awaiting_recharge_amount") is True or (
+                    state.get("recharge_focus", 0) > time.time()
+                    and not (state.get("pending") or {}).get("options")
+                    and not state.get("recharge_amount")
+                ))):
+            recharge_amount_match = re.fullmatch(
+                r"(?:s/?\.?\s*)?(\d{1,5}(?:[.,]\d{1,2})?)", text.strip(), re.I
+            )
+            if recharge_amount_match:
+                amount = Decimal(recharge_amount_match.group(1).replace(",", "."))
+                if amount < self.settings.recharge_min_amount:
+                    return Reply(
+                        f"La recarga mínima es S/ {self.settings.recharge_min_amount}. "
+                        "Dime el monto correcto antes de enviar la captura.", state,
+                        route="recharge_amount",
+                    )
+                state["recharge_amount"] = str(amount.quantize(Decimal("0.01")))
+                state["awaiting_recharge_amount"] = False
+                state["pending"] = None
+                state["renewal_options"] = None
+                return Reply(
+                    f"Anoté S/ {amount:.2f}. Si ya pagaste, envíame ahora la captura "
+                    "completa del comprobante. No vuelvas a pagar si ya hiciste el Yape.", state,
+                    route="recharge_amount",
+                )
+        # Do not reinterpret a numeric catalog choice as a new recharge amount.
+        if (not attachment and self.settings.whatsapp_recharge_enabled
+                and (state.get("pending") or {}).get("options") and text.strip().isdigit()):
+            state["recharge_focus"] = 0
+            state.pop("recharge_amount", None)
+            state.pop("awaiting_recharge_amount", None)
         # Explicit read-only account commands do not depend on an ML prediction.
         # Match complete phrases so a complaint mentioning saldo is not swallowed.
         balance_phrases = {
@@ -191,28 +227,37 @@ class Engine:
                 state,
             )
         norm = normalize(text).strip()
+        explicit_recharge = any(
+            word in norm for word in ("recarg", "yape", "plin", "comprobante", "ya pague")
+        )
+        if explicit_recharge and self.settings.whatsapp_recharge_enabled:
+            if not customer:
+                return Reply(registration_note(self.settings.store_url), state)
+            state["pending"] = None
+            state["renewal_options"] = None
+            state["recharge_focus"] = time.time() + self.settings.quote_ttl_seconds
+            state["awaiting_recharge_amount"] = True
+            if "ya pague" in norm:
+                amount = state.get("recharge_amount")
+                if amount:
+                    return Reply(
+                        f"Si ya hiciste el Yape de S/ {money(amount):.2f}, no vuelvas a pagar. "
+                        "Envíame la captura con monto, receptor, hora y código de operación.", state,
+                    )
+                return Reply("Si ya pagaste, no repitas el Yape. Dime el monto exacto y luego envíame la captura.", state)
+            destination = f" al Yape {self.settings.recharge_yape_phone}" if self.settings.recharge_yape_phone else " al número indicado en la tienda"
+            receiver = f" Verifica que el receptor sea {self.settings.recharge_receiver}." if self.settings.recharge_receiver else ""
+            return Reply(
+                f"Para recargar, envía al menos S/ {self.settings.recharge_min_amount}{destination}."
+                f"{receiver} Dime aquí el monto exacto y luego envíame una captura clara del comprobante. "
+                "Si ya pagaste, no transfieras otra vez.", state, route="recharge_instructions",
+            )
         if pending and pending.get("quote") and norm in {"sii", "siii", "sip", "sipi"}:
             return Reply(
                 "¿Me confirmas que quieres seguir con esta opción? Responde «sí, confirmo» "
                 "y revisaré tu saldo antes de completar la compra o indicarte cómo recargar.",
                 state,
             )
-        if (
-            self.settings.whatsapp_recharge_enabled
-            and customer
-            and state.get("recharge_focus", 0) > time.time()
-            and not (pending and pending.get("options") and norm.isdigit())
-        ):
-            amount_match = re.fullmatch(r"(?:s/?\.?\s*)?(\d{1,5}(?:[.,]\d{1,2})?)", text.strip(), re.I)
-            if amount_match:
-                try:
-                    amount = Decimal(amount_match.group(1).replace(",", "."))
-                except InvalidOperation:
-                    amount = Decimal(0)
-                if amount < self.settings.recharge_min_amount:
-                    return Reply(f"La recarga mínima es S/ {self.settings.recharge_min_amount}. Dime el monto correcto antes de enviar la captura.", state)
-                state["recharge_amount"] = str(amount.quantize(Decimal("0.01")))
-                return Reply(f"Anoté S/ {amount:.2f}. Si ya pagaste, envíame ahora la captura completa del comprobante. No vuelvas a pagar si ya hiciste el Yape.", state)
         if registration_completed(text):
             if customer:
                 return Reply(
@@ -312,7 +357,14 @@ class Engine:
         if recharge_requested:
             if not customer:
                 return Reply(registration_note(self.settings.store_url), state)
+            # Once the bot asks for a recharge amount, an old catalog menu
+            # must no longer interpret that number as an option selection.
+            if pending and pending.get("options"):
+                state["pending"] = None
+                pending = None
+            state["renewal_options"] = None
             state["recharge_focus"] = time.time() + self.settings.quote_ttl_seconds
+            state["awaiting_recharge_amount"] = True
             if "ya pague" in norm:
                 amount = state.get("recharge_amount")
                 if amount:
@@ -347,6 +399,7 @@ class Engine:
             state["renewal_options"] = None
             state["recharge_focus"] = 0
             state.pop("recharge_amount", None)
+            state.pop("awaiting_recharge_amount", None)
             return Reply("Pedido cancelado. Puedes consultar el catálogo cuando quieras.", state)
         # Las confirmaciones, pagos y elecciones de un pedido en curso se
         # validan con reglas y estado. El modelo dirige consultas libres.

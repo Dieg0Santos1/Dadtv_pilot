@@ -143,6 +143,59 @@ def test_chat_collects_amount_before_receipt():
     assert "captura" in second.text
 
 
+def test_recharge_amount_overrides_old_catalog_options():
+    import time
+    from bot.intent_model import IntentModel
+
+    catalog, commerce = DemoCatalog(), DemoCommerce()
+    engine = Engine(Settings(whatsapp_recharge_enabled=True), catalog, commerce,
+                    RuleAssistant(), IntentModel.load())
+    old = {"pending": {"options": [p.id for p in catalog.products()],
+                       "expires_at": time.time() + 600}}
+
+    async def run():
+        first = await engine.handle("51900000000", "Como puedo recargar mi billetera?", False, old, [], "first")
+        second = await engine.handle("51900000000", "20", False, first.state, [], "second")
+        # Sessions saved by the old version may still have both states.
+        stale = {**old, "recharge_focus": time.time() + 600}
+        plan_choice = await engine.handle("51900000000", "1", False, stale, [], "plan")
+        too_small = await engine.handle("51900000000", "10", False, first.state, [], "small")
+        return first, second, plan_choice, too_small
+
+    first, second, plan_choice, too_small = asyncio.run(run())
+    assert first.state["pending"] is None
+    assert second.state["recharge_amount"] == "20.00"
+    assert "captura" in second.text
+    assert second.route == "recharge_amount"
+    assert plan_choice.state["pending"]["quote"]
+    assert "mínima" in too_small.text
+    assert not commerce.results
+
+
+def test_recharge_amount_reply_bypasses_classifier_and_stale_menu():
+    import time
+    from bot.intent_model import IntentModel
+
+    catalog, commerce = DemoCatalog(), DemoCommerce()
+    engine = Engine(Settings(whatsapp_recharge_enabled=True), catalog, commerce,
+                    RuleAssistant(), IntentModel.load())
+    state = {"awaiting_recharge_amount": True,
+             "recharge_focus": time.time() + 600,
+             "pending": {"options": [p.id for p in catalog.products()],
+                         "expires_at": time.time() + 600}}
+
+    async def run():
+        return await engine.handle("51900000000", "20", False, state, [], "amount")
+
+    result = asyncio.run(run())
+    assert result.route == "recharge_amount"
+    assert result.state["recharge_amount"] == "20.00"
+    assert result.state["pending"] is None
+    assert "Anoté S/ 20.00" in result.text
+    assert "captura" in result.text
+    assert not commerce.results
+
+
 def test_recharge_requires_actual_service_role_key(tmp_path):
     def token(role):
         payload = base64.urlsafe_b64encode(json.dumps({"role": role}).encode()).decode().rstrip("=")
