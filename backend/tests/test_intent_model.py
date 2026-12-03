@@ -80,6 +80,24 @@ def test_low_confidence_asks_clarification_without_commercial_action():
     assert not commerce.results
 
 
+def test_low_confidence_availability_reads_catalog_without_purchase():
+    bot = engine()
+    result = reply(bot, 'Tiene cuentas netflix?')
+    assert result.route == 'catalog_fallback'
+    assert 'Netflix' in result.text
+    assert result.state['pending']['options']
+    assert not result.state['pending'].get('quote')
+    assert result.model_event['confidence'] < bot.settings.intent_confidence_threshold
+    assert not bot.commerce.results
+    from dataclasses import replace
+    products = [replace(p, stock=0) for p in bot.catalog.products()]
+    bot.catalog.listed_products = lambda: products
+    result = reply(bot, 'Tiene cuentas netflix?')
+    assert 'sin stock' in result.text
+    assert not result.state.get('pending')
+    assert not bot.commerce.results
+
+
 def test_explicit_balance_reads_account_without_model_or_transaction():
     class UnavailableModel:
         def predict(self, text):

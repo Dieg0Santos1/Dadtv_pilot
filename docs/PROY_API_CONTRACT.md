@@ -18,3 +18,6 @@ La huella de entrada permite cotejo, pero los mensajes crudos en `inbox` e `hist
 
 
 Actualizacion 2026-12-03: comandos completos de consulta de saldo usan la ruta balance_readonly. Consultan la cuenta autenticada por el remitente, respetan la pausa y no llaman al clasificador ni generan model_events. No confirman ni cobran pedidos. Las frases de reclamo que mencionan saldo siguen por el clasificador.
+
+
+2026-12-03: catalog_fallback permite responder consultas explicitas de disponibilidad con baja confianza si la clase propuesta es consulta/pedido y hay un producto mencionado en el catalogo real. Solo ofrece opciones o informa falta de stock; no confirma compras. Conserva la confianza original en model_events. No cuenta como mejora de exactitud del clasificador ni modifica umbrales/modelo.

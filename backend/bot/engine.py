@@ -369,6 +369,9 @@ class Engine:
             )
             logging.getLogger("dadtv.bot").info("route_ml=%s", route)
             if not confident:
+                fallback = await self.catalog_question_fallback(text, prediction, state, customer, context)
+                if fallback is not None:
+                    return fallback
                 return Reply(
                     "No estoy seguro de lo que necesitas. ¿Quieres consultar un producto, "
                     "hacer un pedido o hablar con un asesor?", state, route="clarification",
@@ -732,6 +735,40 @@ class Engine:
             )
         except BusinessError as error:
             return Reply(str(error), state)
+
+    async def catalog_question_fallback(self, text, prediction, state, customer, context):
+        """Low-confidence availability questions may read catalog, never checkout."""
+        norm = normalize(text).strip(" .?!¿¡")
+        if not prediction or prediction.intent not in {"consulta", "pedido"}:
+            return None
+        if not re.match(r"^(?:hola[, ]+)?(?:tiene|tienes|tienen|hay|venden|cuentas|precio|precios|disponibilidad)\b", norm):
+            return None
+        if re.search(r"\b(?:no|problema|error|falla|funciona|reclamo|estafa|cobro|cobraron|pague|pago|cancelar)\b", norm):
+            return None
+        try:
+            listed = await asyncio.to_thread(getattr(self.catalog, "listed_products", self.catalog.products))
+            matches = mentioned_products(text, listed)
+            if not matches:
+                return None
+            available = [p for p in matches if p.stock > 0][:30]
+            if not available:
+                return Reply(listed_answer(matches), state, event="unavailable", route="catalog_fallback")
+            discount = await asyncio.to_thread(self.catalog.discount, customer)
+            lines = []
+            for index, product in enumerate(available, 1):
+                total = quote_products([product], [{"product_id": product.id, "qty": 1}],
+                                       discount, premium=context["premium"])["total"]
+                lines.append(f"{index}. {product.label}: S/ {money(total):.2f}")
+            state["pending"] = {"options": [p.id for p in available],
+                                "expires_at": time.time() + self.settings.quote_ttl_seconds}
+            result = self.speech(state, "options", options="\n".join(lines),
+                                 wallet=wallet_note(context, store_url=self.settings.store_url),
+                                 ask="¿Cuál te interesa? Puedes decirme el plan o el número de la opción.")
+            result.route = "catalog_fallback"
+            logging.getLogger("dadtv.bot").info("route_ml=catalog_fallback")
+            return result
+        except BusinessError as error:
+            return Reply(str(error), state, route="catalog_fallback")
 
     async def checkout(self, phone, pending, state):
         if self.settings.mode != "live" or self.settings.commerce_enabled:

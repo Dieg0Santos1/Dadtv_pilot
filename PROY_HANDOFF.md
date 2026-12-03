@@ -92,3 +92,6 @@ Actualizacion del 2 de diciembre: el panel incorpora en codigo un resumen de rec
 
 
 Correccion 2026-12-03: consulta explicita de saldo independiente de ML; suite actual: 151 pruebas aprobadas. Ver evidence/proy_pytest.txt. Despliegue y verificacion de esta correccion en VM pendientes.
+
+
+Correccion 2026-12-03: se reprodujo la consulta de disponibilidad con confianza 0.4289 y se incorporo catalog_fallback de solo consulta. El modelo exportado y sus metricas no cambian. Suite actual: 152 pruebas aprobadas. Despliegue de este ajuste pendiente.
