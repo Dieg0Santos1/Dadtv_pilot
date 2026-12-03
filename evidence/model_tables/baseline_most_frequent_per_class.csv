@@ -1,0 +1,7 @@
+class,precision,recall,f1,support
+consulta,0.2777777777777778,1.0,0.43478260869565216,10
+fuera_de_tema,0.0,0.0,0.0,4
+ofensivo,0.0,0.0,0.0,4
+pedido,0.0,0.0,0.0,8
+reclamo,0.0,0.0,0.0,5
+spam,0.0,0.0,0.0,5

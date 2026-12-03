@@ -1,0 +1,7 @@
+actual_predicted,consulta,fuera_de_tema,ofensivo,pedido,reclamo,spam
+consulta,8,0,0,1,0,1
+fuera_de_tema,0,3,0,1,0,0
+ofensivo,1,0,3,0,0,0
+pedido,0,0,0,8,0,0
+reclamo,2,0,0,0,3,0
+spam,0,0,0,0,0,5
