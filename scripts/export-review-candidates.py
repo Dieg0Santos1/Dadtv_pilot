@@ -55,18 +55,28 @@ def main() -> None:
     finally:
         db.close()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    fields = ("record_id", "text_for_review", "source_system", "source_month",
+    map_output = args.output.parent / "candidate_source_map.csv"
+    if map_output.resolve().is_relative_to(Path.cwd().resolve()):
+        raise SystemExit("El mapa privado debe quedar fuera del repositorio/directorio actual.")
+    fields = ("record_id", "contact_ref", "text_for_review", "source_system", "source_month",
               "origin", "reviewer_1", "reviewer_2", "adjudicated_label",
               "authorization_ref", "include_final")
     count = 0
-    with args.output.open("w", encoding="utf-8", newline="") as handle:
+    contact_refs = {}
+    with args.output.open("w", encoding="utf-8", newline="") as handle, \
+            map_output.open("w", encoding="utf-8", newline="") as map_handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
+        map_writer = csv.DictWriter(map_handle, fieldnames=("record_id", "contact_ref", "phone"))
         writer.writeheader()
+        map_writer.writeheader()
         for phone, message, received_at in candidates:
             if phone in excluded:
                 continue
+            record_id = str(uuid4())
+            contact_ref = contact_refs.setdefault(phone, f"C{len(contact_refs) + 1:02d}")
             writer.writerow({
-                "record_id": str(uuid4()),
+                "record_id": record_id,
+                "contact_ref": contact_ref,
                 "text_for_review": mask_obvious_identifiers(message),
                 "source_system": "bot_inbox_candidate",
                 "source_month": datetime.fromtimestamp(received_at, timezone.utc).strftime("%Y-%m"),
@@ -74,8 +84,9 @@ def main() -> None:
                 "reviewer_1": "", "reviewer_2": "", "adjudicated_label": "",
                 "authorization_ref": "", "include_final": "",
             })
+            map_writer.writerow({"record_id": record_id, "contact_ref": contact_ref, "phone": phone})
             count += 1
-    print(f"{count} candidatos exportados a {args.output}. Archivo PRIVADO: revisar nombres, contexto, origen y autorizacion antes de compartir.")
+    print(f"{count} candidatos exportados a {args.output}; mapa de contactos: {map_output}. AMBOS PRIVADOS: revisar nombres, contexto, origen y autorizacion antes de compartir.")
 
 
 if __name__ == "__main__":
