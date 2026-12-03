@@ -60,10 +60,17 @@ class Engine:
             return Reply(None, copy.deepcopy(state))
         # Explicit read-only account commands do not depend on an ML prediction.
         # Match complete phrases so a complaint mentioning saldo is not swallowed.
-        if not attachment and normalize(text).strip(" .?!¿¡") in {
+        balance_phrases = {
             "saldo", "mi saldo", "ver saldo", "consultar saldo", "cuanto saldo tengo",
             "cual es mi saldo", "cuanto tengo en mi billetera",
-        }:
+            "quiero saber mi saldo", "quiero consultar mi saldo", "dime mi saldo",
+            "cuanto tengo de saldo",
+        }
+        # The inbox joins adjacent WhatsApp messages with " / ". Repeated
+        # read-only queries remain a query; mixed intents keep normal routing.
+        balance_parts = [" ".join(normalize(part).split()).strip(" .?!¿¡")
+                         for part in text.split(" / ")]
+        if not attachment and balance_parts and all(part in balance_phrases for part in balance_parts):
             try:
                 customer = await asyncio.to_thread(self.catalog.customer, phone)
                 message = wallet_note(customer_context(customer), store_url=self.settings.store_url)

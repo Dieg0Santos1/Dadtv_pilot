@@ -88,7 +88,8 @@ def test_explicit_balance_reads_account_without_model_or_transaction():
     bot = engine()
     bot.intent_model = UnavailableModel()
     state = {"pending": {"quote": {"total": "15.00"}}}
-    for message in ("saldo", "¿Cuál es mi saldo?", "cuanto saldo tengo"):
+    for message in ("saldo", "¿Cuál es mi saldo?", "cuanto saldo tengo", "saldo / saldo",
+                    "quiero saber mi saldo", "  saldo\n", "saldo / dime mi saldo"):
         result = reply(bot, message, state)
         assert result.text == "Tienes S/ 100.00 en tu billetera."
         assert result.route == "balance_readonly"
@@ -110,6 +111,8 @@ def test_balance_word_does_not_override_complaint_prediction():
     bot = engine()
     bot.intent_model = ComplaintModel()
     result = reply(bot, "mi saldo esta mal")
+    assert result.state['human_paused'] is True
+    result = reply(bot, "saldo / mi saldo esta mal")
     assert result.state['human_paused'] is True
 
 
